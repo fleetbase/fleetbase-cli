@@ -16,18 +16,6 @@ const MOVED: [string, string][] = [
 ];
 
 export function register(program: Command): void {
-    program
-        .command('install-fleetbase', { hidden: true })
-        .description('Moved to @fleetbase/installer')
-        .allowUnknownOption()
-        .allowExcessArguments()
-        .action(() => {
-            log.error('install-fleetbase moved out of the CLI into its own package.');
-            log.info('Run it with:');
-            log.info('  npx @fleetbase/installer [--directory <dir>] [--environment development|production] [--non-interactive]');
-            process.exitCode = 1;
-        });
-
     for (const [name, replacement] of MOVED) {
         program
             .command(name, { hidden: true })

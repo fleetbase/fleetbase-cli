@@ -46,5 +46,4 @@ These match the fleetbase repo's `scripts/docker-install.sh`. To turn authentica
 Restart the containers after editing `.env`. The socket's allowed origins (`SOCKETCLUSTER_OPTIONS`) are still written to
 `docker-compose.override.yml`.
 
-This was `flb install-fleetbase` in `@fleetbase/cli` up to 0.0.7. The CLI now only covers
-the extensions registry; `flb install-fleetbase` prints a pointer here.
+`flb install-fleetbase` in `@fleetbase/cli` runs this package with the same flags.

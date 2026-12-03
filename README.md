@@ -8,8 +8,25 @@ npm install -g @fleetbase/cli
 flb --help
 ```
 
-Requires Node.js 20.10 or later. Installing Fleetbase itself moved to its own package:
-`npx @fleetbase/installer` (see [packages/installer](packages/installer)).
+Requires Node.js 20.10 or later.
+
+## Install Fleetbase
+
+```bash
+npm install -g @fleetbase/cli
+flb install-fleetbase
+```
+
+The setup wizard clones Fleetbase, asks for the host, environment, database, mail and storage
+settings, and starts it with Docker. It needs Docker, Docker Compose v2 and Git. For CI, pass the
+flags and `--non-interactive`:
+
+```bash
+flb install-fleetbase --directory ./fleetbase --environment production --host fleet.example.com --non-interactive
+```
+
+The wizard is the [`@fleetbase/installer`](packages/installer) package, so `npx @fleetbase/installer`
+runs the same thing without installing the CLI.
 
 ## Quick start: publish an extension
 
@@ -51,6 +68,7 @@ price and permissions are published as soon as their checks pass.
 | `flb instance register --path <fleetbase>\|--docker` | Registers the instance itself: mints a code and pipes it to `php artisan registry:register --code-stdin`, so the instance token stays in the instance's encrypted settings. Without a target (or with `--store-token`) the CLI exchanges the code and keeps the token in the config file. Registering an instance again rotates it on the service rather than creating a second one: the instance (or, with `--store-token`, the config entry for the same `--path` or `--host`) sends its current token, the service also matches the same host in the same organization, and the instance keeps its id, installs and licence seats with a new token ("Re-registered …"). Under Octane the new registration applies to the running workers without a reload |
 | `flb instance status\|updates\|list\|forget` | The instance as the service sees it, its licences and available updates |
 | `flb install <ext>[@version]` / `flb update` / `flb uninstall` | Runs `php artisan registry:install\|update\|uninstall` on an instance (`--path` or `--docker [service]`) and follows the job |
+| `flb install-fleetbase [--directory] [--environment] [--host] [--app-name] [--non-interactive]` | Installs Fleetbase itself with Docker through the setup wizard ([`@fleetbase/installer`](packages/installer)) |
 | `flb doctor [--path\|--docker]` | Config, registry connectivity, token validity and scopes, instances, local tools, the instance's installer |
 | `flb config list\|get\|set\|unset\|path` | `registry` and `organization` defaults |
 
