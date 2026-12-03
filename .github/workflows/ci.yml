@@ -55,13 +55,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The registry's release branch: CLI v2 ships with Registry Service v2.0.0, and the CLI's newer commands
-      # (the extension.json listing, compat.extensions) need endpoints the old `v2` branch never had.
-      - name: Check out the Registry Service (release/v2.0.0)
+      # The registry's main branch, which is what deploys: a CLI release is checked against the Registry
+      # Service that is live. This job gates npm_publish and github_publish, so the ref has to be one that
+      # stays: a release branch is deleted once it merges.
+      - name: Check out the Registry Service (main)
         uses: actions/checkout@v4
         with:
           repository: fleetbase/registry
-          ref: release/v2.0.0
+          ref: main
           path: registry
 
       - uses: actions/setup-node@v4
