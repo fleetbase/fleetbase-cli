@@ -137,11 +137,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Publish @fleetbase/cli
-        run: npm publish --access public --tag ${{ contains(github.ref_name, '-') && 'next' || 'latest' }}
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
-
+      # The installer first: @fleetbase/cli depends on it (`flb install-fleetbase`), so the CLI must
+      # never reach npm while the installer version it needs is missing.
       - name: Publish @fleetbase/installer when its version is new
         run: |
           version=$(node -p "require('./packages/installer/package.json').version")
@@ -150,6 +147,11 @@ jobs:
           else
             npm publish -w @fleetbase/installer --access public
           fi
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
+
+      - name: Publish @fleetbase/cli
+        run: npm publish --access public --tag ${{ contains(github.ref_name, '-') && 'next' || 'latest' }}
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
 
@@ -171,6 +173,19 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      # Same order as npm: with the @fleetbase scope pointed at GitHub Packages, the CLI's
+      # dependency on the installer is resolved here too.
+      - name: Publish @fleetbase/installer to GitHub Packages when its version is new
+        run: |
+          version=$(node -p "require('./packages/installer/package.json').version")
+          if npm view "@fleetbase/installer@$version" version >/dev/null 2>&1; then
+            echo "@fleetbase/installer@$version is already on GitHub Packages"
+          else
+            npm publish -w @fleetbase/installer
+          fi
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish to GitHub Packages
         run: npm publish

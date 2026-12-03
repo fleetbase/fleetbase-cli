@@ -11,6 +11,7 @@ import * as catalog from './commands/catalog.js';
 import * as config from './commands/config.js';
 import * as doctor from './commands/doctor.js';
 import * as init from './commands/init.js';
+import * as installFleetbase from './commands/install-fleetbase.js';
 import * as installer from './commands/installer.js';
 import * as instance from './commands/instance.js';
 import * as legacy from './commands/legacy.js';
@@ -29,7 +30,7 @@ export function createProgram(): Command {
         .showHelpAfterError('(run with --help for usage)')
         .configureHelp({ sortSubcommands: false });
 
-    for (const module of [auth, token, init, build, bump, publish, release, listing, catalog, instance, installer, doctor, config, legacy]) {
+    for (const module of [auth, token, init, build, bump, publish, release, listing, catalog, instance, installer, installFleetbase, doctor, config, legacy]) {
         module.register(program);
     }
     return program;
