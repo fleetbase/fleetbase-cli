@@ -25,7 +25,8 @@ export interface TokenDetails {
     prefix: string;
     last_four: string;
     scopes: string[];
-    organization: { id: string; slug: string; name: string } | null;
+    /** The organization the token is pinned to: the service sends its id (`org_…`); an object with a slug is read too. */
+    organization: string | { id?: string; slug?: string; name?: string } | null;
     expires_at: string | null;
     last_used_at: string | null;
     revoked_at: string | null;
