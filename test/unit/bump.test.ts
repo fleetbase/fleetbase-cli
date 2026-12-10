@@ -116,4 +116,19 @@ describe('bump', () => {
         root = tempDir('flb-bump-');
         expect(() => bump(root, '1.0.0')).toThrow();
     });
+
+    it('increments premajor, preminor and prepatch', () => {
+        root = tempDir('flb-bump-');
+        write('extension.json', { name: 'Test', version: '1.2.3' });
+        write('package.json', { name: '@acme/test', version: '1.2.3' });
+
+        expect(bump(root, 'prepatch')).toBe('1.2.4-beta.0');
+        expect(read('extension.json').version).toBe('1.2.4-beta.0');
+
+        expect(bump(root, 'preminor')).toBe('1.3.0-beta.0');
+        expect(read('extension.json').version).toBe('1.3.0-beta.0');
+
+        expect(bump(root, 'premajor')).toBe('2.0.0-beta.0');
+        expect(read('extension.json').version).toBe('2.0.0-beta.0');
+    });
 });
