@@ -173,6 +173,59 @@ describe('token', () => {
         expect(readConfigFile().hosts['registry.test:8000']).toMatchObject({ tokenId: 'tok_2', source: 'token-create' });
     });
 
+    it('create names the organization a token is pinned to, whichever shape the service answers with', async () => {
+        const created = (organization: unknown) => ({
+            'POST /v1/account/tokens': { status: 201, body: { token: OTHER_TOKEN, token_type: 'Bearer', expires_at: null, token_details: tokenDetails({ id: 'tok_2', name: 'ci', scopes: ['install'], organization }) } },
+        });
+        const create = async (...args: string[]) => {
+            const out = capture();
+            expect(await flb('token', 'create', '--name', 'ci', '--scopes', 'install', '--show-token', ...args)).toBe(0);
+            return out.stderr;
+        };
+
+        // what the service sends: the organization's id
+        const { requests } = fakeRegistry(created('org_1'));
+        let message = await create('-o', 'acme');
+        expect(requests[0].body).toMatchObject({ organization: 'acme' });
+        expect(message).toMatch(/Created token ci \(tok_2\), scopes install, expires .*, pinned to acme\./);
+        expect(message).not.toContain('undefined');
+
+        // an object with a slug
+        fakeRegistry(created({ id: 'org_1', slug: 'acme', name: 'Acme' }));
+        expect(await create('-o', 'acme')).toMatch(/, pinned to acme\./);
+
+        // no slug given on the command line: the response names it, by slug when it has one
+        fakeRegistry(created({ id: 'org_1', slug: 'acme', name: 'Acme' }));
+        expect(await create()).toMatch(/, pinned to acme\./);
+        fakeRegistry(created('org_1'));
+        expect(await create()).toMatch(/, pinned to org_1\./);
+
+        // not pinned: nothing is said, even with -o
+        fakeRegistry(created(null));
+        message = await create('-o', 'acme');
+        expect(message).toMatch(/expires [^,]*\.\n/);
+        expect(message).not.toContain('pinned');
+    });
+
+    it('create --save keeps the pinned organization as the default, by slug', async () => {
+        const created = (organization: unknown) => ({
+            'POST /v1/account/tokens': { status: 201, body: { token: OTHER_TOKEN, token_type: 'Bearer', expires_at: null, token_details: tokenDetails({ id: 'tok_2', name: 'ci', organization }) } },
+        });
+        const saved = async (...args: string[]) => {
+            capture();
+            expect(await flb('token', 'create', '--name', 'ci', '--save', ...args)).toBe(0);
+            return readConfigFile().hosts['registry.test:8000'].organization;
+        };
+
+        fakeRegistry(created('org_1'));
+        expect(await saved('-o', 'acme')).toBe('acme');
+        fakeRegistry(created({ id: 'org_2', slug: 'globex', name: 'Globex' }));
+        expect(await saved('-o', 'globex')).toBe('globex');
+        // an id is not a slug: the default stays as it was
+        fakeRegistry(created('org_1'));
+        expect(await saved('-o', 'org_1')).toBe('globex');
+    });
+
     it('create rejects unknown scopes', async () => {
         fakeRegistry({});
         const out = capture();
@@ -186,6 +239,44 @@ describe('token', () => {
         expect(await flb('token', 'list')).toBe(0);
         expect(out.stdout).toMatch(/tok_1 \*/);
         expect(out.stdout).toContain('flbp_…Q7k2');
+    });
+
+    it('list names the organization of a pinned token, by slug when the account gives one', async () => {
+        const tokens = [
+            tokenDetails(),
+            tokenDetails({ id: 'tok_2', name: 'pinned-by-id', organization: 'org_1' }),
+            tokenDetails({ id: 'tok_3', name: 'pinned-by-object', organization: { id: 'org_2', slug: 'globex', name: 'Globex' } }),
+            tokenDetails({ id: 'tok_4', name: 'pinned-elsewhere', organization: 'org_9' }),
+        ];
+        const org = (output: string, name: string) => output.split('\n').find((line) => line.includes(name))!;
+
+        const { requests } = fakeRegistry({ 'GET /v1/account/tokens': tokens, 'GET /v1/account': account });
+        let out = capture();
+        expect(await flb('token', 'list')).toBe(0);
+        expect(requests.map((request) => request.path)).toEqual(['/v1/account/tokens', '/v1/account']);
+        expect(out.stdout).not.toContain('undefined');
+        expect(org(out.stdout, 'pinned-by-id')).toMatch(/\bacme\b/);
+        expect(org(out.stdout, 'pinned-by-object')).toMatch(/\bglobex\b/);
+        expect(org(out.stdout, 'pinned-elsewhere')).toMatch(/\borg_9\b/);
+
+        // the account cannot be read: the ids are shown
+        fakeRegistry({ 'GET /v1/account/tokens': tokens });
+        out = capture();
+        expect(await flb('token', 'list')).toBe(0);
+        expect(org(out.stdout, 'pinned-by-id')).toMatch(/\borg_1\b/);
+        expect(org(out.stdout, 'pinned-by-object')).toMatch(/\bglobex\b/);
+
+        // nothing to look up when no token is pinned by id
+        const plain = fakeRegistry({ 'GET /v1/account/tokens': [tokenDetails(), tokens[2]], 'GET /v1/account': account });
+        capture();
+        expect(await flb('token', 'list')).toBe(0);
+        expect(plain.requests.map((request) => request.path)).toEqual(['/v1/account/tokens']);
+
+        // --json passes the response through
+        fakeRegistry({ 'GET /v1/account/tokens': tokens });
+        out = capture();
+        expect(await flb('token', 'list', '--json')).toBe(0);
+        expect(JSON.parse(out.stdout).map((token: { organization: unknown }) => token.organization)).toEqual([null, 'org_1', { id: 'org_2', slug: 'globex', name: 'Globex' }, 'org_9']);
     });
 
     it('revoking the current token removes it from the config', async () => {
