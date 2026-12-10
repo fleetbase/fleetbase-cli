@@ -2,7 +2,7 @@ import type { Command } from 'commander';
 import { clearToken, configDisplayPath, hostMeta, setToken, updateConfig } from '../config.js';
 import { type Context, context } from '../context.js';
 import { colors, formatDate, log, table } from '../output.js';
-import type { IssuedToken, TokenDetails } from '../types.js';
+import type { Account, IssuedToken, TokenDetails } from '../types.js';
 import { CliError, parseDays, splitList } from '../util.js';
 import { validateScopes } from './auth.js';
 
@@ -33,6 +33,35 @@ export function register(program: Command): void {
         .description('Revoke tokens by id (tok_…)')
         .argument('<ids...>', 'token ids')
         .action((ids: string[], _opts, command: Command) => revokeTokens(context(command), ids));
+}
+
+type TokenOrganization = TokenDetails['organization'];
+
+/**
+ * Names the organization a token is pinned to. The service sends the organization's id (`org_…`), not
+ * an object, so the slug comes from `slugs` (id → slug) when there is one, and the id is shown otherwise.
+ */
+export function organizationLabel(organization: TokenOrganization | undefined, slugs: Record<string, string> = {}): string {
+    if (!organization) {
+        return '';
+    }
+    if (typeof organization === 'string') {
+        return slugs[organization] || organization;
+    }
+    return organization.slug || (organization.id && slugs[organization.id]) || organization.id || '';
+}
+
+/** The slug of the organization a new token is pinned to, when it is known: from the response, or the one passed with `-o`. */
+function pinnedSlug(organization: TokenOrganization, requested?: string): string | undefined {
+    if (!organization) {
+        return undefined;
+    }
+    if (typeof organization !== 'string' && organization.slug) {
+        return organization.slug;
+    }
+    const id = typeof organization === 'string' ? organization : organization.id;
+    // `-o` also takes an organization id, which is not a slug
+    return requested && requested !== id ? requested : undefined;
 }
 
 interface CreateOptions {
@@ -66,7 +95,7 @@ export async function createToken(ctx: Context, opts: CreateOptions): Promise<vo
                 tokenName: details.name,
                 scopes: details.scopes,
                 expiresAt: details.expires_at,
-                organization: details.organization?.slug ?? previous.organization,
+                organization: pinnedSlug(details.organization, opts.organization) ?? previous.organization,
                 source: 'token-create',
             }),
         );
@@ -79,7 +108,8 @@ export async function createToken(ctx: Context, opts: CreateOptions): Promise<vo
         return;
     }
 
-    log.success(`Created token ${details.name} (${details.id}), scopes ${details.scopes.join(', ')}, expires ${formatDate(details.expires_at) || 'never'}${details.organization ? `, pinned to ${details.organization.slug}` : ''}.`);
+    const pinned = details.organization ? opts.organization || organizationLabel(details.organization) : '';
+    log.success(`Created token ${details.name} (${details.id}), scopes ${details.scopes.join(', ')}, expires ${formatDate(details.expires_at) || 'never'}${pinned ? `, pinned to ${pinned}` : ''}.`);
     if (opts.save) {
         log.info(`  saved to ${configDisplayPath()} as the token for ${ctx.host}`);
     }
@@ -90,7 +120,8 @@ export async function createToken(ctx: Context, opts: CreateOptions): Promise<vo
 }
 
 export async function listTokens(ctx: Context): Promise<void> {
-    const tokens = await ctx.authed().get<TokenDetails[]>('v1/account/tokens');
+    const client = ctx.authed();
+    const tokens = await client.get<TokenDetails[]>('v1/account/tokens');
     if (ctx.json) {
         log.json(tokens);
         return;
@@ -100,13 +131,25 @@ export async function listTokens(ctx: Context): Promise<void> {
         return;
     }
     const current = hostMeta(ctx.config, ctx.registry).tokenId;
+    // a pinned token carries its organization's id; the account knows the slug. Without it the id is shown.
+    const slugs: Record<string, string> = {};
+    if (tokens.some((t) => t.organization && (typeof t.organization === 'string' || !t.organization.slug))) {
+        try {
+            const account = await client.get<Account>('v1/account');
+            for (const org of account.organizations || []) {
+                slugs[org.id] = org.slug;
+            }
+        } catch {
+            // the ids still name the organizations
+        }
+    }
     log.line(
         table(tokens, [
             { header: 'ID', value: (t) => (t.id === current ? `${t.id} ${colors.green('*')}` : t.id) },
             { header: 'NAME', value: (t) => t.name, max: 32 },
             { header: 'TOKEN', value: (t) => t.masked },
             { header: 'SCOPES', value: (t) => t.scopes.join(',') },
-            { header: 'ORG', value: (t) => t.organization?.slug || '' },
+            { header: 'ORG', value: (t) => organizationLabel(t.organization, slugs) },
             { header: 'LAST USED', value: (t) => formatDate(t.last_used_at) },
             { header: 'EXPIRES', value: (t) => (t.revoked_at ? colors.red('revoked') : formatDate(t.expires_at)) },
         ]),

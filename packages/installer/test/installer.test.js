@@ -103,3 +103,22 @@ test('ensureSocketAuthEnv refuses a .env directory', async (t) => {
 
     await assert.rejects(ensureSocketAuthEnv(dir), /is a directory/);
 });
+
+// enquirer answers a select with the choice's `name` and shows its `message`. A choice written
+// as `{ title, value }` shows the title and answers with it too, so the wizard got "Development"
+// where it expected "development" (fleetbase/fleetbase#806).
+test('select choices answer with the value the wizard checks for', async () => {
+    const source = fs.readFileSync(bin, 'utf8');
+    assert.ok(!/\{\s*title:/.test(source), 'a select choice uses `title`; use `name` and `message`');
+
+    const { Select } = require('enquirer');
+    const choices = [...source.matchAll(/\{ name: '([^']+)', message: '([^']+)' \}/g)].map(([, name, message]) => ({ name, message }));
+    assert.ok(choices.some((choice) => choice.name === 'development'));
+    assert.ok(choices.some((choice) => choice.name === 'external'));
+
+    for (const choice of choices) {
+        const select = new Select({ name: 'answer', message: 'Pick', choices: [choice], show: false });
+        select.once('run', () => select.submit());
+        assert.strictEqual(await select.run(), choice.name);
+    }
+});
