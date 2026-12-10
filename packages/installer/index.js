@@ -242,8 +242,8 @@ async function installFleetbaseCommand(options) {
                 message: 'Environment:',
                 initial: options.environment === 'production' ? 1 : 0,
                 choices: [
-                    { title: 'Development', value: 'development' },
-                    { title: 'Production',  value: 'production' },
+                    { name: 'development', message: 'Development' },
+                    { name: 'production', message: 'Production' },
                 ],
             },
             {
@@ -306,8 +306,8 @@ async function installFleetbaseCommand(options) {
             name: 'mode',
             message: 'Database:',
             choices: [
-                { title: 'Bundled Docker MySQL  (recommended for development)', value: 'internal' },
-                { title: 'External MySQL server (e.g. AWS RDS, PlanetScale)',   value: 'external' },
+                { name: 'internal', message: 'Bundled Docker MySQL  (recommended for development)' },
+                { name: 'external', message: 'External MySQL server (e.g. AWS RDS, PlanetScale)' },
             ],
         });
 
@@ -355,13 +355,13 @@ async function installFleetbaseCommand(options) {
                 name: 'mailer',
                 message: 'Mail driver:',
                 choices: [
-                    { title: 'SMTP',      value: 'smtp' },
-                    { title: 'Mailgun',   value: 'mailgun' },
-                    { title: 'Postmark',  value: 'postmark' },
-                    { title: 'SendGrid',  value: 'sendgrid' },
-                    { title: 'Resend',    value: 'resend' },
-                    { title: 'AWS SES',   value: 'ses' },
-                    { title: 'Log only (development)', value: 'log' },
+                    { name: 'smtp', message: 'SMTP' },
+                    { name: 'mailgun', message: 'Mailgun' },
+                    { name: 'postmark', message: 'Postmark' },
+                    { name: 'sendgrid', message: 'SendGrid' },
+                    { name: 'resend', message: 'Resend' },
+                    { name: 'ses', message: 'AWS SES' },
+                    { name: 'log', message: 'Log only (development)' },
                 ],
             });
 
@@ -416,9 +416,9 @@ async function installFleetbaseCommand(options) {
             name: 'driver',
             message: 'File storage driver:',
             choices: [
-                { title: 'Local disk  (development only — files lost on container rebuild)', value: 'public' },
-                { title: 'AWS S3     (recommended for production)',                          value: 's3' },
-                { title: 'Google Cloud Storage',                                             value: 'gcs' },
+                { name: 'public', message: 'Local disk  (development only — files lost on container rebuild)' },
+                { name: 's3', message: 'AWS S3     (recommended for production)' },
+                { name: 'gcs', message: 'Google Cloud Storage' },
             ],
         });
 
