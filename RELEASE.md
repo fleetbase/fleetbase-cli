@@ -1,13 +1,13 @@
-> v2.0.1 ~ "flb install-fleetbase is back"
+> v2.0.2 ~ "The install wizard takes its own answers"
 
 ---
 ## Fixed
-- `flb install-fleetbase` installs Fleetbase again. In 2.0.0 it only printed a pointer to `npx @fleetbase/installer` and exited with an error, which broke the documented install: `npm install -g @fleetbase/cli && flb install-fleetbase`.
-- The wizard itself is the `@fleetbase/installer` package, now a dependency of the CLI. `flb install-fleetbase` takes the same flags (`--directory`, `--environment`, `--host`, `--app-name`, `--non-interactive`), and `npx @fleetbase/installer` still runs it without the CLI.
+- `flb install-fleetbase` no longer stops with `Invalid environment "Development"` after you pick Development or Production. The wizard's lists answered with the text shown instead of the value behind it. ([fleetbase/fleetbase#806](https://github.com/fleetbase/fleetbase/issues/806))
+- The same fault is fixed in the wizard's other lists: choosing an external MySQL server now asks for its details, and the mail driver and file storage choices ask for theirs and write the right driver to the configuration.
 
 ---
 ## Release
-- `@fleetbase/installer` is published before `@fleetbase/cli`, to npm and to GitHub Packages, so the CLI never points at a version that is not there.
+- `@fleetbase/installer` 0.1.1 carries the fix, and the CLI now requires it.
 
 ---
 ## Need help?

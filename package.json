@@ -1,6 +1,6 @@
 {
     "name": "@fleetbase/cli",
-    "version": "2.0.1",
+    "version": "2.0.2",
     "description": "Fleetbase CLI: publish extensions to the Fleetbase Extensions Registry and manage installs on your instances",
     "repository": "https://github.com/fleetbase/fleetbase-cli",
     "license": "AGPL-3.0-or-later",
@@ -35,7 +35,7 @@
         "prepack": "npm run clean && npm run build"
     },
     "dependencies": {
-        "@fleetbase/installer": "^0.1.0",
+        "@fleetbase/installer": "^0.1.1",
         "commander": "^14.0.3",
         "enquirer": "^2.4.1",
         "picocolors": "^1.1.1",
