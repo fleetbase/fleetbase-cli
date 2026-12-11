@@ -6,13 +6,14 @@ import { log } from '../output.js';
  */
 const MOVED: [string, string][] = [
     ['set-auth', 'flb login --token (the token is kept in ~/.fleetbase/config.json; nothing is written to .npmrc or auth.json any more)'],
-    ['generate-token', 'flb token create --scopes publish --show-token'],
+    ['generate-token', 'flb token create --name <name> --scopes publish --show-token'],
     ['resend-verification', 'flb verify --resend'],
     ['bundle', 'flb build'],
     ['bundle-upload', 'flb publish'],
     ['upload-bundle', 'flb publish'],
     ['unpublish', 'flb release yank <version>'],
-    ['version-bump', 'flb bump <version|major|minor|patch|prerelease>'],
+    ['version-bump', 'flb bump <version|major|minor|patch|premajor|preminor|prepatch|prerelease>'],
+    ['version', 'flb --version'],
 ];
 
 export function register(program: Command): void {
