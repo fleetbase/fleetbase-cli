@@ -5,7 +5,7 @@ name: Release Tag
 # (inherited); no-ops with a warning until it is set.
 #
 # It pushes the tag and nothing else — create-release.yml and the npm_publish job in
-# ci.yml already chain off `push: tags: v*`.
+# ci.yml already chain off `push: tags: v*.*`.
 #
 # The version is never retyped: it comes from the branch name, and the tag is refused
 # unless the files below and RELEASE.md already agree with it. This repository is a

@@ -4,7 +4,8 @@ on:
   push:
     branches: [main, v2]
     tags:
-      - 'v*'
+      # version tags (v2.0.3); not the moving major tag (v2), which create-release.yml maintains
+      - 'v*.*'
   pull_request:
     branches: [main, v2, 'release/v*', 'dev-v*']
 
