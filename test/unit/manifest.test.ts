@@ -55,6 +55,18 @@ describe('validateManifest (extension.schema.json rules)', () => {
         expect(composerInstallable('1.2.0-beta.1')).toBe(true);
         expect(composerInstallable('1.2.0-RC2')).toBe(true);
         expect(composerInstallable('1.2.0-next.1')).toBe(false);
+        // the registry's Semver::COMPOSER_PATTERN refuses -dev and build metadata
+        expect(composerInstallable('1.2.0-dev')).toBe(false);
+        expect(composerInstallable('1.2.0-dev.1')).toBe(false);
+        expect(composerInstallable('1.2.0+build.5')).toBe(false);
+        expect(composerInstallable('1.2.0-rc.1')).toBe(true);
+        expect(composerInstallable('1.2.0-alpha')).toBe(true);
+        expect(composerInstallable('1.2.0-patch.1.2')).toBe(true);
+        expect(composerInstallable('1.2.0-stable')).toBe(true);
+        // no exponential backtracking on long numeric suffixes
+        const started = Date.now();
+        expect(composerInstallable(`1.2.0-beta${'1'.repeat(50_000)}x`)).toBe(false);
+        expect(Date.now() - started).toBeLessThan(1000);
     });
 });
 

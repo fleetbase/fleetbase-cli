@@ -8,7 +8,8 @@ npm install -g @fleetbase/cli
 flb --help
 ```
 
-Requires Node.js 20.10 or later.
+Requires Node.js 20.10 or later; `flb build` also needs npm 7.18 or later (Node.js 20.10 ships
+npm 10).
 
 ## Install Fleetbase
 
@@ -161,6 +162,10 @@ the api version must be one Composer can install), then writes to
 | `engine-<v>.tgz` | `npm pack` of the extension (the `package/` layout npm publishes) |
 | `api-<v>.tar.gz` | `package/` + composer.json, the directories its `autoload` maps point at, README/LICENSE/CHANGELOG; `autoload-dev` paths, `archive.exclude` patterns, vendor directories and secret-looking files (`.env`, `auth.json`, keys) are left out |
 | `dist-<v>.tar.gz` | With `--prebuilt --console <path>`: ember-core's `build-engine-release` run in a console checkout that has this version of the engine installed, as the `<package>/` folder with its `manifest.json`. `--console-dist <dir>` reuses an existing console build |
+
+`flb publish` reuses the last build while extension.json, the archives and the extension's files
+are unchanged (`node_modules`, `vendor`, `server_vendor`, `.git` and `.fleetbase` do not count);
+otherwise it builds again. `--rebuild` always does.
 
 The prebuilt dist needs an ember-core with runtime engines
 ([fleetbase/ember-core#99](https://github.com/fleetbase/ember-core/pull/99)) in the console.

@@ -51,6 +51,8 @@ export interface PublisherExtension {
     slug: string;
     name: string;
     status: string;
+    /** private listings are not in Explore or search; only organizations with access see them */
+    visibility?: 'public' | 'private';
     organization: { id: string; slug: string; name: string };
     packages: Package[];
     readiness?: { ready: boolean; missing: string[] };

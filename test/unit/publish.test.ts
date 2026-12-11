@@ -132,6 +132,25 @@ describe('publish', () => {
         expect(bodies[1].slug).toBe('acme-acme-insights');
     });
 
+    it('says a private listing is not in Explore once published, and a public one is', async () => {
+        for (const visibility of ['private', 'public'] as const) {
+            fs.rmSync(path.join(root, '.fleetbase'), { recursive: true, force: true });
+            fakeRegistry({
+                'GET /v1/publisher/extensions': [{ ...listing, visibility }],
+                'POST /v1/publisher/extensions/acme-insights/releases': { status: 201, body: release() },
+                'GET /v1/publisher/releases/rel_1': release({ status: 'published', checks: [check('manifest')] }),
+            });
+            const out = capture();
+            expect(await flb('publish', root)).toBe(0);
+            if (visibility === 'private') {
+                expect(out.stderr).toMatch(/The listing is private: it does not appear in Explore/);
+                expect(out.stderr).not.toMatch(/see it in Explore within a minute/);
+            } else {
+                expect(out.stderr).toMatch(/instances see it in Explore within a minute/);
+            }
+        }
+    });
+
     it('explains a version that already exists', async () => {
         fakeRegistry({
             'GET /v1/publisher/extensions': [listing],
@@ -189,6 +208,17 @@ describe('release', () => {
         expect(requests.map((r) => r.path)).toContain('/v1/publisher/releases/rel_0');
         expect(out.stdout).toMatch(/acme-insights@1.1.0 rel_0\s+stable\s+published/);
         expect(out.stdout).toMatch(/publish\s+published\s+staff \(Reviewer\)/);
+    });
+
+    it('submit explains a release whose status does not allow it (409)', async () => {
+        fakeRegistry({
+            'GET /v1/publisher/releases/rel_1': release({ status: 'failed_checks' }),
+            'POST /v1/publisher/releases/rel_1/submit': { status: 409, body: { errors: ['A failed_checks release cannot be submitted.'] } },
+        });
+        const out = capture();
+        expect(await flb('release', 'submit', 'rel_1')).toBe(1);
+        expect(out.stderr).toMatch(/acme-insights@1.2.0 is failed checks, so it cannot be submitted: A failed_checks release cannot be submitted./);
+        expect(out.stderr).toMatch(/Fix the failing checks and run `flb publish` again/);
     });
 
     it('submit lists the reasons a release cannot be submitted', async () => {
