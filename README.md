@@ -259,6 +259,11 @@ The end-to-end script needs a running service (`php artisan migrate --seed &&
 php artisan registry:seed --seed-release && php artisan serve` with `QUEUE_CONNECTION=sync`)
 and `FLB_E2E_SERVICE` pointing at its checkout; CI runs it against `fleetbase/registry@v2`.
 
+`npm run build` also writes `dist/commands.json` (`scripts/commands-json.mjs`), which ships in the
+package: every command with its arguments, options and defaults, the environment variables the
+CLI reads and its exit codes, as data. The CLI reference on fleetbase.io is generated from it.
+The v1 commands kept as hidden stubs are listed with `"removed"` and their replacement.
+
 ## License
 
 AGPL-3.0-or-later. See [LICENSE.md](LICENSE.md).
