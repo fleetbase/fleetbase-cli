@@ -62,7 +62,7 @@ price and permissions are published as soon as their checks pass.
 | `flb bump <version\|patch\|minor\|major\|prerelease>` | One version in extension.json, package.json and composer.json |
 | `flb publish [--channel beta] [--submit]` | Creates the draft listing if needed, uploads the release, streams the check results. In GitHub Actions it can use trusted publishing (`--oidc`, see below) |
 | `flb release list\|status\|submit\|withdraw\|yank` | Release lifecycle, by `rel_` id or by version inside the extension |
-| `flb listing list\|show\|update\|pull\|categories` | The catalog listing: subtitle, description, category, tags, URLs, icon (`--file listing.json` for several at once); shows what is still needed before a first release can be submitted. `pull` writes the current listing into extension.json's `listing` block |
+| `flb listing list\|show\|update\|pull\|categories` | The catalog listing: subtitle, description, promotional text (the page's overview), category, tags, URLs, icon, highlights and setup steps (`--highlight`, `--setup-step`, repeated; `--file listing.json` for several fields at once); shows what is still needed before a first release can be submitted. `pull` writes the current listing into extension.json's `listing` block |
 | `flb search [query]` / `flb info <slug>` | The public catalog |
 | `flb instance code` | A one-time registration code to paste into an instance |
 | `flb instance register --path <fleetbase>\|--docker` | Registers the instance itself: mints a code and pipes it to `php artisan registry:register --code-stdin`, so the instance token stays in the instance's encrypted settings. Without a target (or with `--store-token`) the CLI exchanges the code and keeps the token in the config file. Registering an instance again rotates it on the service rather than creating a second one: the instance (or, with `--store-token`, the config entry for the same `--path` or `--host`) sends its current token, the service also matches the same host in the same organization, and the instance keeps its id, installs and licence seats with a new token ("Re-registered …"). Under Octane the new registration applies to the running workers without a reload |
@@ -191,8 +191,8 @@ source of truth and CI publishes a complete extension:
 ```json
 "listing": {
     "subtitle": "LocoNav telematics for Fleet-Ops",
-    "description": "docs/description.md",
-    "promotional_text": "README.md",
+    "description": "Live vehicle positions, trips and alerts in Fleet-Ops.",
+    "promotional_text": "docs/overview.txt",
     "category": "telematics",
     "tags": ["telematics", "loconav"],
     "languages": ["en"],
@@ -205,10 +205,15 @@ source of truth and CI publishes a complete extension:
 }
 ```
 
-- `description` and `promotional_text` take the text itself or the relative path of a Markdown
-  or text file in the extension, which the CLI reads.
+- `promotional_text` is the overview on the extension page. `description` is the short text
+  search uses; the page shows it only when `promotional_text` is empty. Both take the text itself
+  or the relative path of a `.md`, `.markdown` or `.txt` file in the extension, which the CLI
+  reads as it is. The registry website shows sanitised HTML, and plain text as paragraphs; it
+  does not render Markdown.
 - `highlights` ("What you'll get") and `setup_steps` ("After you install", shown numbered) are
-  plain text, at most 5 items of up to 120 characters each.
+  plain text, at most 5 items of up to 120 characters each. `flb listing update` sets them with
+  repeated `--highlight` and `--setup-step` flags.
+- `links.terms` is the field `flb listing update` sets with `--tos` (or `--terms`).
 - The top-level `keywords` and `repository` fill `tags` and `links.repo` when the block leaves
   them out.
 - `flb build` validates the block (and that the files it names exist). `flb publish` applies it
