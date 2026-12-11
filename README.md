@@ -74,6 +74,12 @@ price and permissions are published as soon as their checks pass.
 
 Every command takes `--registry <url>` (or `FLB_REGISTRY`); most take `--json`.
 
+The package also ships `dist/commands.json`: every command with its arguments, options and
+defaults, the environment variables the CLI reads and its exit codes, as data. It is written by
+`npm run build` (`scripts/commands-json.mjs`) and is what the CLI reference on fleetbase.io is
+generated from. The v1 commands that remain as hidden stubs are listed with `"removed"` and their
+replacement.
+
 ## Configuration and tokens
 
 Everything the CLI keeps is in `~/.fleetbase/config.json` (`FLEETBASE_HOME` moves the
