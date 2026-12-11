@@ -74,12 +74,6 @@ price and permissions are published as soon as their checks pass.
 
 Every command takes `--registry <url>` (or `FLB_REGISTRY`); most take `--json`.
 
-The package also ships `dist/commands.json`: every command with its arguments, options and
-defaults, the environment variables the CLI reads and its exit codes, as data. It is written by
-`npm run build` (`scripts/commands-json.mjs`) and is what the CLI reference on fleetbase.io is
-generated from. The v1 commands that remain as hidden stubs are listed with `"removed"` and their
-replacement.
-
 ## Configuration and tokens
 
 Everything the CLI keeps is in `~/.fleetbase/config.json` (`FLEETBASE_HOME` moves the
@@ -264,6 +258,11 @@ npm run test:e2e         # against a local Registry Service, see test/e2e/run.sh
 The end-to-end script needs a running service (`php artisan migrate --seed &&
 php artisan registry:seed --seed-release && php artisan serve` with `QUEUE_CONNECTION=sync`)
 and `FLB_E2E_SERVICE` pointing at its checkout; CI runs it against `fleetbase/registry@v2`.
+
+`npm run build` also writes `dist/commands.json` (`scripts/commands-json.mjs`), which ships in the
+package: every command with its arguments, options and defaults, the environment variables the
+CLI reads and its exit codes, as data. The CLI reference on fleetbase.io is generated from it.
+The v1 commands kept as hidden stubs are listed with `"removed"` and their replacement.
 
 ## License
 
