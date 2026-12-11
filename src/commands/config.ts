@@ -25,9 +25,11 @@ export function register(program: Command): void {
             log.line(JSON.stringify(masked, null, 2));
         });
 
+    const keyArgument = `${Object.keys(KEYS).join(' or ')}`;
     config
-        .command('get <key>')
+        .command('get')
         .description(`Print a value (${Object.keys(KEYS).join(', ')})`)
+        .argument('<key>', keyArgument)
         .action((name: string) => {
             const spec = KEYS[name];
             if (!spec) {
@@ -40,8 +42,10 @@ export function register(program: Command): void {
         });
 
     config
-        .command('set <key> <value>')
+        .command('set')
         .description(`Set a value (${Object.keys(KEYS).join(', ')})`)
+        .argument('<key>', keyArgument)
+        .argument('<value>', 'the registry URL, or the organization slug')
         .action((name: string, value: string) => {
             const spec = KEYS[name];
             if (!spec) {
@@ -56,8 +60,9 @@ export function register(program: Command): void {
         });
 
     config
-        .command('unset <key>')
+        .command('unset')
         .description('Remove a value')
+        .argument('<key>', keyArgument)
         .action((name: string) => {
             const spec = KEYS[name];
             if (!spec) {

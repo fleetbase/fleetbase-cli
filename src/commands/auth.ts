@@ -11,7 +11,13 @@ import { CliError, parseDays, readStdin, splitList } from '../util.js';
 /** Scopes a `flb login` token gets unless --scopes says otherwise: enough to publish and register instances. */
 export const LOGIN_SCOPES = ['read', 'publish', 'instance:register'];
 export const LOGIN_DAYS = 90;
-export const SCOPES = ['read', 'publish', 'install', 'instance:register', 'review', '*'];
+/** Scopes the registry issues; `review` and `admin` work only for Fleetbase staff accounts. */
+export const SCOPES = ['read', 'publish', 'install', 'instance:register', 'review', 'admin', '*'];
+
+/** The name a login gives the token it creates; `flb on <hostname>` in the help, so the help never shows this machine's name. */
+export function defaultTokenName(): string {
+    return `flb on ${os.hostname()}`;
+}
 
 export function validateScopes(scopes: string[]): string[] {
     const unknown = scopes.filter((scope) => !SCOPES.includes(scope));
@@ -29,7 +35,7 @@ export function register(program: Command): void {
         .option('--password-stdin', 'read the password from stdin')
         .option('--token [token]', 'use an existing personal token instead of a password (prompted when no value is given)')
         .option('--token-stdin', 'read an existing personal token from stdin')
-        .option('--name <name>', 'name of the token the login creates', `flb on ${os.hostname()}`)
+        .option('--name <name>', 'name of the token the login creates (default: "flb on <hostname>")')
         .option('--scopes <scopes>', `scopes of the token the login creates (comma separated)`, LOGIN_SCOPES.join(','))
         .option('--expires <duration>', 'lifetime of the token the login creates (max 365d)', `${LOGIN_DAYS}d`)
         .option('-o, --organization <slug>', 'default organization for this registry')
@@ -76,7 +82,7 @@ interface LoginOptions {
     passwordStdin?: boolean;
     token?: string | boolean;
     tokenStdin?: boolean;
-    name: string;
+    name?: string;
     scopes: string;
     expires: string;
     organization?: string;
@@ -113,7 +119,7 @@ export async function login(ctx: Context, opts: LoginOptions): Promise<void> {
             issued = await client.post<IssuedToken>('v1/auth/login', {
                 email,
                 password,
-                token_name: opts.name,
+                token_name: opts.name || defaultTokenName(),
                 scopes,
                 expires_in_days: parseDays(opts.expires),
             });
@@ -264,7 +270,7 @@ async function loginWithPassword(ctx: Context, email: string, password: string, 
     const issued = await ctx.anonymous().post<IssuedToken>('v1/auth/login', {
         email,
         password,
-        token_name: `flb on ${os.hostname()}`,
+        token_name: defaultTokenName(),
         scopes: LOGIN_SCOPES,
         expires_in_days: LOGIN_DAYS,
     });
