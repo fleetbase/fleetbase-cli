@@ -8,7 +8,8 @@ npm install -g @fleetbase/cli
 flb --help
 ```
 
-Requires Node.js 20.10 or later.
+Requires Node.js 20.10 or later; `flb build` also needs npm 7.18 or later (Node.js 20.10 ships
+npm 10).
 
 ## Install Fleetbase
 
@@ -182,6 +183,12 @@ releases they can run:
 - `extensions`: other extensions this one needs, with the versions it works with (package name →
   version range, at most 20).
 - `flb build` checks every range; the release upload carries the whole file to the registry.
+
+### Reusing a build
+
+`flb publish` reuses the last build while extension.json, the archives and the extension's files
+are unchanged (`node_modules`, `vendor`, `server_vendor`, `.git` and `.fleetbase` do not count);
+otherwise it builds again. `--rebuild` always does.
 
 ## The listing in extension.json
 

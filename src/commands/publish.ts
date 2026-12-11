@@ -177,7 +177,7 @@ export async function publish(ctx: Context, dir: string, opts: PublishOptions): 
     if (ctx.json) {
         log.json(final);
     } else {
-        summarize(final, Boolean(opts.submit), opts.wait);
+        summarize(final, Boolean(opts.submit), opts.wait, listing.visibility === 'private');
     }
 
     if (final.status === 'failed_checks' || (opts.submit && opts.wait && final.status === 'uploaded')) {
@@ -274,7 +274,7 @@ async function ensureListing(ctx: Context, client: RegistryClient, ext: LoadedEx
     }
 }
 
-function summarize(release: ReleaseDetail, submitRequested: boolean, waited: boolean): void {
+function summarize(release: ReleaseDetail, submitRequested: boolean, waited: boolean, isPrivate = false): void {
     log.info('');
     log.info(`${colors.bold(`${release.extension.slug}@${release.version}`)} is ${statusLabel(release.status)}`);
 
@@ -305,6 +305,10 @@ function summarize(release: ReleaseDetail, submitRequested: boolean, waited: boo
     if (['submitted', 'in_review'].includes(release.status)) {
         log.info(`  Waiting for review${reasons.length ? ` (${reasons.join('; ')})` : ''}. Status: flb release status ${release.id}`);
     } else if (release.status === 'published') {
-        log.info('  Published: instances see it in Explore within a minute.');
+        log.info(
+            isPrivate
+                ? '  Published. The listing is private: it does not appear in Explore, and only instances of organizations with access to it are offered it.'
+                : '  Published: instances see it in Explore within a minute.',
+        );
     }
 }

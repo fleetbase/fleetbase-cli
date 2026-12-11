@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import type { Command } from 'commander';
 import semver from 'semver';
 import { Artisan, resolveTarget } from '../artisan.js';
-import { run } from '../build.js';
+import { MIN_NPM, npmTooOld, run } from '../build.js';
 import { type ConfigError, configDisplayPath, configModeProblem, configPath, getToken, hostKey, instancesFor, readConfig, resolveRegistry } from '../config.js';
 import { ApiError, RegistryClient } from '../http.js';
 import { colors, formatDate, log } from '../output.js';
@@ -153,6 +153,10 @@ export async function diagnose(options: DiagnoseOptions): Promise<Finding[]> {
                 // from the temp dir: pnpm and composer read workspace files in the current directory
                 const result = await run(tool, args, { cwd: os.tmpdir() });
                 const version = (result.stdout || result.stderr).trim().split('\n')[0];
+                const tooOld = tool === 'npm' && result.code === 0 ? npmTooOld(version) : null;
+                if (tooOld) {
+                    return [tool, 'fail', `${version} (flb build needs ${MIN_NPM} or later)`];
+                }
                 return [tool, result.code === 0 ? 'ok' : missingLevel, version || `exit ${result.code}`];
             } catch {
                 return [tool, missingLevel, 'not found'];

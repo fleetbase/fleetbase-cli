@@ -203,7 +203,9 @@ describe('trusted publishing', () => {
         fake = fakeRegistry(routes({ 'POST /v1/auth/oidc/github': { status: 403, body: { errors: ['No trusted publisher matches acme/insights release.yml.'] } } }));
         out = capture();
         expect(await flb('publish', root)).toBe(1);
-        expect(out.stderr).toMatch(/No trusted publisher of @acme\/insights-engine on registry.test:8000 matches this workflow: No trusted publisher matches/);
+        // the registry answers 403 for a package no listing owns too, so both causes are named
+        expect(out.stderr).toMatch(/No trusted publisher of @acme\/insights-engine on registry.test:8000 matches this workflow, or no listing owns @acme\/insights-engine yet: No trusted publisher matches/);
+        expect(out.stderr).toMatch(/Trusted publishing does not create listings: if this is the first release, publish it with a personal token/);
         expect(out.stderr).toMatch(/Studio → Access, add a trusted publisher for repository acme\/insights, workflow release.yml, with allowed refs that include refs\/tags\/v1.2.0/);
         expect(fake.requests.some((r) => r.path.startsWith('/v1/publisher'))).toBe(false);
         expect(out.all).not.toContain(JWT);
