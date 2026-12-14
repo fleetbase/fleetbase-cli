@@ -138,8 +138,12 @@ jobs:
 ```
 
 The action ([action/README.md](action/README.md), example in
-[action/examples/publish-on-tag.yml](action/examples/publish-on-tag.yml)) installs the CLI,
-runs `flb publish --json --submit` and exposes the release id, version and status as outputs.
+[action/examples/publish-on-tag.yml](action/examples/publish-on-tag.yml)) installs the CLI from
+npm (`cli-version`, default `^2.0.0-0`), runs `flb publish <path> --json --timeout <timeout>`
+with `--registry` (default `https://registry.fleetbase.io`, so a job-level `FLB_REGISTRY` only
+applies with `registry: ''`) and `--submit` (on by default), and exposes the release id,
+version, status, channel and listing slug as outputs. `@v2` follows the latest 2.x release;
+pin `@v2.x.y` to stay on one.
 
 Without the action, run `flb publish` in a job with `id-token: write`. It picks its token in
 this order: `FLB_TOKEN`; a trusted publishing exchange when the job can request an OIDC token
