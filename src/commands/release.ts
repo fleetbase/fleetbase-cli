@@ -79,6 +79,10 @@ async function submit(ctx: Context, ref: string | undefined, opts: { extension?:
             const reasons = error.errors.length ? error.errors : [error.message];
             throw new CliError(`${release.extension.slug}@${release.version} cannot be submitted:\n${reasons.map((reason) => `  - ${reason}`).join('\n')}`);
         }
+        if (error instanceof ApiError && error.status === 409) {
+            // the release's status does not allow a submit
+            throw new CliError(`${release.extension.slug}@${release.version} is ${statusLabel(release.status)}, so it cannot be submitted: ${error.message}`, 1, submitHints(release));
+        }
         throw error;
     }
 
@@ -92,6 +96,21 @@ async function submit(ctx: Context, ref: string | undefined, opts: { extension?:
     log.success(`${final.extension.slug}@${final.version} is ${statusLabel(final.status)}.`);
     if (final.status === 'failed_checks' || (opts.wait && final.status === 'uploaded')) {
         process.exitCode = 1;
+    }
+}
+
+function submitHints(release: ReleaseDetail): string[] {
+    switch (release.status) {
+        case 'failed_checks':
+            return ['Fix the failing checks and run `flb publish` again: a version that failed its checks is replaced, so it keeps its number.'];
+        case 'submitted':
+        case 'in_review':
+            return [`It is already submitted. Follow the review with \`flb release status ${release.id}\`.`];
+        case 'published':
+        case 'approved':
+            return ['It is already approved or published; bump the version for a new release.'];
+        default:
+            return [`See its state with \`flb release status ${release.id}\`.`];
     }
 }
 

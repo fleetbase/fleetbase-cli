@@ -2,7 +2,8 @@ name: Create Release
 on:
   push:
     tags:
-      - 'v*'
+      # version tags (v2.0.3); not the moving major tag (v2), which the major-tag job below maintains
+      - 'v*.*'
 
 permissions:
   contents: write
@@ -23,3 +24,19 @@ jobs:
             prerelease: false
           env:
             GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  major-tag:
+    # Moves the major tag (v2 for v2.3.1) to every stable release, so workflows that use
+    # `fleetbase/fleetbase-cli/action@v2` get the latest 2.x action. Pre-releases (v2.1.0-beta.1)
+    # leave it where it is. A push made with GITHUB_TOKEN starts no workflow, so moving the tag
+    # does not run this file again.
+    needs: create
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    steps:
+        - uses: actions/checkout@v4
+        - name: Move the major tag
+          run: |
+            major="${GITHUB_REF_NAME%%.*}"
+            git tag --force "$major" "$GITHUB_SHA"
+            git push --force origin "refs/tags/$major"

@@ -229,8 +229,8 @@ describe('token', () => {
     it('create rejects unknown scopes', async () => {
         fakeRegistry({});
         const out = capture();
-        expect(await flb('token', 'create', '--name', 'x', '--scopes', 'admin', '--show-token')).toBe(1);
-        expect(out.stderr).toMatch(/Unknown scope admin/);
+        expect(await flb('token', 'create', '--name', 'x', '--scopes', 'superuser', '--show-token')).toBe(1);
+        expect(out.stderr).toMatch(/Unknown scope superuser/);
     });
 
     it('list shows masked tokens and marks the current one', async () => {

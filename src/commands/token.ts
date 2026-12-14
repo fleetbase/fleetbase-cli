@@ -13,7 +13,7 @@ export function register(program: Command): void {
         .command('create')
         .description('Create a personal token (shown once with --show-token, or stored with --save)')
         .requiredOption('-n, --name <name>', 'token name')
-        .option('-s, --scopes <scopes>', 'scopes: read, publish, install, instance:register, review, * (comma separated)', 'read,publish')
+        .option('-s, --scopes <scopes>', 'scopes: read, publish, install, instance:register, review, admin, * (comma separated; review and admin are for Fleetbase staff)', 'read,publish')
         .option('--expires <duration>', 'lifetime, for example 90d, 12w, 1y (max 365d)', '90d')
         .option('-o, --organization <slug>', 'pin the token to one organization')
         .option('--show-token', 'print the token once')

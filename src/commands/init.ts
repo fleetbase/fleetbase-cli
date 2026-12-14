@@ -17,10 +17,11 @@ import { CliError, slugify, splitList, studly } from '../util.js';
 
 export const STARTER_TEMPLATE = 'https://github.com/fleetbase/starter-extension.git';
 /**
- * Registry v2 instances run console 0.8.x (Laravel 12) or later and core-api 2.x, as fleetbase/starter-extension now does.
+ * What `flb build` produces needs runtime engines, which arrived in @fleetbase/ember-core 0.4.0 (console 0.9.0), and
+ * core-api 2.x. Nothing in a later 0.x console is known to break extensions, so the range runs up to 1.0.
  * compat.extensions (not set here) names other extensions this one needs, with the versions it works with.
  */
-export const DEFAULT_COMPAT = { console: '>=0.8.0 <0.10.0', api: '^2.0' };
+export const DEFAULT_COMPAT = { console: '>=0.9.0 <1.0.0', api: '^2.0' };
 export const INITIAL_VERSION = '0.1.0';
 
 const SKIP = new Set(['.git', 'node_modules', 'server_vendor', 'vendor', 'dist', 'tmp', '.php-cs-fixer.cache']);
@@ -162,6 +163,7 @@ export async function init(ctx: Context, directory: string | undefined, opts: In
     log.info('  pnpm install');
     log.info('  flb build');
     log.info('  flb publish');
+    log.info('  flb listing show   # what the listing still needs before the first release can be submitted');
     return target;
 }
 
@@ -304,6 +306,9 @@ export async function scaffold(root: string, names: Names, details: ScaffoldDeta
         }
         if (author) {
             pkg.author = author;
+        } else {
+            // the template's author is not this extension's
+            delete pkg.author;
         }
         // the starter's publish scripts point at npmjs and GitHub Packages; releases go through flb publish
         for (const script of ['publish:npm', 'publish:github']) {

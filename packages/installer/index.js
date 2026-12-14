@@ -5,8 +5,8 @@
  *   npx @fleetbase/installer [--directory <dir>] [--environment development|production]
  *                            [--host <host>] [--app-name <name>] [--non-interactive]
  *
- * Moved out of @fleetbase/cli (it was `flb install-fleetbase` up to CLI 0.0.7); the wizard
- * itself is unchanged.
+ * Moved out of @fleetbase/cli into its own package, which `flb install-fleetbase` loads; the
+ * wizard itself is unchanged.
  */
 
 const { program } = require('commander');

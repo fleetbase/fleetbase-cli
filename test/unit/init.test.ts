@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { deriveNames } from '../../src/commands/init.js';
+import { DEFAULT_COMPAT, deriveNames } from '../../src/commands/init.js';
 import { loadExtension } from '../../src/manifest.js';
 import { capture, flb, reset, tempDir, useTempHome, writeConfig } from './helpers.js';
 
@@ -70,6 +70,24 @@ describe('init', () => {
         capture();
         expect(await flb('init', dir, '--name', 'Thing', '--template', STARTER, '--yes', '--no-git')).toBe(0);
         expect(JSON.parse(read(dir, 'package.json')).name).toBe('@globex/thing-engine');
+    });
+
+    it('writes the default compat over the template\'s, and drops the template\'s author without --author', async () => {
+        // the fixture, like the starter, declares its own compat and a Fleetbase author
+        expect(JSON.parse(read(STARTER, 'extension.json')).compat).toBeDefined();
+        expect(JSON.parse(read(STARTER, 'package.json')).author).toMatch(/Fleetbase/);
+
+        const dir = path.join(tempDir(), 'x');
+        const out = capture();
+        expect(await flb('init', dir, '--name', 'Thing', '--organization', 'acme', '--template', STARTER, '--yes', '--no-git')).toBe(0);
+        expect(DEFAULT_COMPAT).toEqual({ console: '>=0.9.0 <1.0.0', api: '^2.0' });
+        const manifest = JSON.parse(read(dir, 'extension.json'));
+        expect(manifest.compat).toEqual(DEFAULT_COMPAT);
+        expect(manifest.author).toBeUndefined();
+        expect(JSON.parse(read(dir, 'package.json')).author).toBeUndefined();
+        expect(JSON.parse(read(dir, 'composer.json')).authors).toEqual([]);
+        expect(out.stderr).toMatch(/compat console >=0\.9\.0 <1\.0\.0, api \^2\.0/);
+        expect(out.stderr).toMatch(/flb listing show/);
     });
 
     it('refuses a non-empty directory and invalid ranges', async () => {

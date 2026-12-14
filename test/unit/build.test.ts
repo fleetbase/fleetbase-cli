@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { build, collectApiFiles, composerPaths, listEntries, readRelease } from '../../src/build.js';
+import { build, collectApiFiles, composerPaths, listEntries, npmTooOld, readRelease, RELEASE_FILE, BUILD_DIR, sourcesSha256 } from '../../src/build.js';
 import { loadExtension } from '../../src/manifest.js';
 import { capture, copyFixture, reset, tempDir } from './helpers.js';
 
@@ -76,6 +76,49 @@ describe('build', () => {
         expect(readRelease(ext).stale).toMatch(/api archive/);
         fs.writeFileSync(ext.manifestPath, JSON.stringify({ ...ext.manifest, description: 'changed' }));
         expect(readRelease(loadExtension(root)).stale).toMatch(/extension.json changed/);
+    });
+
+    it('marks the build stale when a source file changes, though the version and extension.json do not', async () => {
+        const ext = loadExtension(root);
+        await build(ext, { cliVersion: 'test' });
+        expect(readRelease(ext).release).toBeDefined();
+
+        // dependencies, VCS data and build output are not sources
+        fs.mkdirSync(path.join(root, 'node_modules', 'dep'), { recursive: true });
+        fs.writeFileSync(path.join(root, 'node_modules', 'dep', 'index.js'), 'x');
+        fs.writeFileSync(path.join(root, BUILD_DIR, 'note.txt'), 'x');
+        expect(readRelease(ext).release).toBeDefined();
+
+        fs.appendFileSync(path.join(root, 'composer.json'), '\n');
+        expect(readRelease(ext).stale).toBe('files changed since the build');
+    });
+
+    it('treats a build without a sources hash (flb 2.0.2) as stale', async () => {
+        const ext = loadExtension(root);
+        await build(ext, { cliVersion: 'test' });
+        const file = path.join(root, BUILD_DIR, RELEASE_FILE);
+        const { sourcesSha256: _hash, ...old } = JSON.parse(fs.readFileSync(file, 'utf8'));
+        fs.writeFileSync(file, JSON.stringify(old));
+        expect(readRelease(ext).stale).toMatch(/does not record its source files/);
+    });
+
+    it('hashes sources by path and content, in a stable order', () => {
+        const dir = tempDir();
+        fs.mkdirSync(path.join(dir, 'b'));
+        fs.writeFileSync(path.join(dir, 'b', 'one.js'), '1');
+        fs.writeFileSync(path.join(dir, 'a.js'), 'a');
+        const first = sourcesSha256(dir);
+        expect(sourcesSha256(dir)).toBe(first);
+        fs.renameSync(path.join(dir, 'a.js'), path.join(dir, 'c.js'));
+        expect(sourcesSha256(dir)).not.toBe(first);
+    });
+
+    it('explains an npm without --pack-destination', () => {
+        expect(npmTooOld('6.14.12')).toMatch(/npm 6.14.12 is too old: flb build needs npm 7.18.0 or later/);
+        expect(npmTooOld('7.11.2\n')).toMatch(/too old/);
+        expect(npmTooOld('7.18.0')).toBeNull();
+        expect(npmTooOld('10.9.7')).toBeNull();
+        expect(npmTooOld('not a version')).toBeNull();
     });
 
     it('builds the prebuilt dist with ember-core build-engine-release and tars the <package>/ folder', async () => {

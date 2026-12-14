@@ -4,7 +4,7 @@ import type { Command } from 'commander';
 import { type Context, context } from '../context.js';
 import { ApiError } from '../http.js';
 import { colors, log, table } from '../output.js';
-import { blockFromListing, fieldLabel } from '../listing-manifest.js';
+import { blockFromListing, fieldLabel, LIST_FIELDS, LIST_ITEM_LENGTH, LIST_MAX_ITEMS } from '../listing-manifest.js';
 import { findExtensionRoot } from '../manifest.js';
 import { resolveSlug } from '../releases.js';
 import type { PublisherExtension } from '../types.js';
@@ -16,19 +16,23 @@ import { CliError, splitList } from '../util.js';
  * release can only be submitted once the listing is complete (`readiness`).
  */
 
-/** flag → API field; text fields take "" to clear */
+/**
+ * flag → API field; text fields take "" to clear. The extension page shows `promotional_text` as its
+ * overview and falls back to `description` only when that is empty; `description` is the short text
+ * search and the catalog use.
+ */
 const FIELDS: [flag: string, field: string, description: string][] = [
     ['name', 'name', 'listing name'],
     ['subtitle', 'subtitle', 'one-line summary'],
-    ['description', 'description', 'full description (or --description-file)'],
-    ['promotional-text', 'promotional_text', 'short promotional text'],
+    ['description', 'description', 'short description, used in search; the extension page shows it only when there is no promotional text (or --description-file)'],
+    ['promotional-text', 'promotional_text', 'overview shown on the extension page, text or HTML (or --promotional-text-file)'],
     ['category', 'category', 'category slug (see `flb listing categories`)'],
     ['hosting', 'hosting', 'cloud, self_hosted or both'],
     ['website', 'website_url', 'website URL'],
     ['repo', 'repo_url', 'source repository URL'],
     ['support', 'support_url', 'support URL'],
     ['privacy', 'privacy_url', 'privacy policy URL'],
-    ['tos', 'tos_url', 'terms of service URL'],
+    ['tos', 'tos_url', 'terms of service URL (links.terms in extension.json; --terms does the same)'],
     ['copyright', 'copyright', 'copyright notice'],
     ['icon', 'fa_icon', 'Font Awesome icon name, for example chart-line'],
 ];
@@ -36,7 +40,14 @@ const LISTS: [flag: string, field: string, description: string][] = [
     ['tags', 'tags', 'comma separated tags'],
     ['languages', 'languages', 'comma separated language codes'],
 ];
-const ALLOWED = new Set([...FIELDS, ...LISTS].map(([, field]) => field));
+/** Repeatable flags for the plain-text lists; "" clears the list. */
+const ITEM_LISTS: [flag: string, field: keyof typeof LIST_FIELDS, description: string][] = [
+    ['highlight', 'highlights', `a "What you'll get" point; repeat for each, at most ${LIST_MAX_ITEMS} ("" clears them)`],
+    ['setup-step', 'setup_steps', `an "After you install" step; repeat for each, in order, at most ${LIST_MAX_ITEMS} ("" clears them)`],
+];
+const ALLOWED = new Set([...FIELDS, ...LISTS, ...ITEM_LISTS].map(([, field]) => field));
+
+const collect = (value: string, previous: string[] = []) => [...previous, value];
 
 export function register(program: Command): void {
     const listing = program.command('listing').description('Show and edit the catalog listing of an extension');
@@ -88,8 +99,13 @@ export function register(program: Command): void {
     for (const [flag, , description] of [...FIELDS, ...LISTS]) {
         update.option(`--${flag} <value>`, description);
     }
+    for (const [flag, , description] of ITEM_LISTS) {
+        update.option(`--${flag} <text>`, description, collect);
+    }
     update
-        .option('--description-file <file>', 'read the description from a file (Markdown)')
+        .option('--terms <value>', 'terms of service URL, the same as --tos')
+        .option('--description-file <file>', 'read the description from a file (text or HTML)')
+        .option('--promotional-text-file <file>', 'read the promotional text (the overview) from a file (text or HTML)')
         .option('-f, --file <file>', 'JSON object of listing fields (API names, for example {"subtitle": "…", "tags": ["…"]}); flags override it')
         .option('--json', 'print the updated listing as JSON')
         .action((opts, command: Command) => updateListing(context(command), opts));
@@ -174,14 +190,41 @@ export function listingChanges(opts: Record<string, unknown>, cwd = process.cwd(
             body[field] = value === '' ? null : value;
         }
     }
+    if (typeof opts.terms === 'string') {
+        if (typeof opts.tos === 'string' && opts.tos !== opts.terms) {
+            throw new CliError('--terms and --tos are the same field; pass one of them.');
+        }
+        body.tos_url = opts.terms === '' ? null : opts.terms;
+    }
     for (const [flag, field] of LISTS) {
         const value = opts[camel(flag)];
         if (typeof value === 'string') {
             body[field] = splitList(value);
         }
     }
-    if (typeof opts.descriptionFile === 'string') {
-        body.description = fs.readFileSync(path.resolve(cwd, opts.descriptionFile), 'utf8').trim();
+    for (const [flag, field] of ITEM_LISTS) {
+        const values = opts[camel(flag)];
+        if (Array.isArray(values)) {
+            const items = values.map((value) => String(value).trim());
+            body[field] = items.length === 1 && items[0] === '' ? null : items;
+        }
+    }
+    for (const [flag, field] of [
+        ['descriptionFile', 'description'],
+        ['promotionalTextFile', 'promotional_text'],
+    ] as const) {
+        if (typeof opts[flag] === 'string') {
+            body[field] = fs.readFileSync(path.resolve(cwd, opts[flag] as string), 'utf8').trim();
+        }
+    }
+    for (const [flag, field] of ITEM_LISTS) {
+        const value = body[field];
+        if (value === undefined || value === null) {
+            continue;
+        }
+        if (!Array.isArray(value) || value.length > LIST_MAX_ITEMS || value.some((item) => typeof item !== 'string' || item.trim() === '' || [...item].length > LIST_ITEM_LENGTH)) {
+            throw new CliError(`${field} takes at most ${LIST_MAX_ITEMS} ${LIST_FIELDS[field]}, each a short text of 1 to ${LIST_ITEM_LENGTH} characters (--${flag}, repeated).`);
+        }
     }
     if (body.hosting !== undefined && body.hosting !== null && !['cloud', 'self_hosted', 'both'].includes(String(body.hosting))) {
         throw new CliError('--hosting must be cloud, self_hosted or both.');
@@ -240,6 +283,7 @@ function printListing(listing: PublisherExtension): void {
     log.line(`${colors.bold(listing.name)} ${colors.dim(listing.slug)}  ${listing.status}  ${listing.organization?.slug || ''}`);
     const rows: [string, unknown][] = [
         ['subtitle', listing.subtitle],
+        ['description', listing.description],
         ['category', listing.category?.slug],
         ['hosting', listing.hosting],
         ['tags', listing.tags?.join(', ')],
@@ -271,11 +315,9 @@ function printListing(listing: PublisherExtension): void {
         }
     }
     if (listing.promotional_text) {
-        log.line(`  promo      ${listing.promotional_text}`);
-    }
-    if (listing.description) {
+        // the extension page's overview
         log.line('');
-        log.line(listing.description);
+        log.line(listing.promotional_text);
     }
     printReadiness(listing);
 }

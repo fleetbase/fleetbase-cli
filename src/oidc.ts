@@ -184,9 +184,11 @@ function describeExchangeError(error: unknown, { host, audience, extension }: { 
             return new CliError(`${host} rejected the GitHub OIDC token: ${error.message}`, 1, [
                 `The token was requested for the audience "${audience}"; set FLB_OIDC_AUDIENCE if the registry expects another.`,
             ]);
+        // the registry answers 403, not 404, for a package no listing owns, so both causes are named
         case 403:
-            return new CliError(`No trusted publisher of ${extension} on ${host} matches this workflow: ${error.message}`, 1, [
-                `In Studio → Access, add a trusted publisher for repository ${repository || 'owner/repo'}, workflow ${workflow || '<file>.yml'}${ref ? `, with allowed refs that include ${ref}` : ''}, and the job's environment if you require one.`,
+            return new CliError(`No trusted publisher of ${extension} on ${host} matches this workflow, or no listing owns ${extension} yet: ${error.message}`, 1, [
+                'Trusted publishing does not create listings: if this is the first release, publish it with a personal token (`flb publish` after `flb login`, or the action\'s `token` input), then add a trusted publisher in Studio → Access.',
+                `Otherwise, in Studio → Access, add a trusted publisher for repository ${repository || 'owner/repo'}, workflow ${workflow || '<file>.yml'}${ref ? `, with allowed refs that include ${ref}` : ''}, and the job's environment if you require one.`,
             ]);
         case 404:
             return new CliError(`${host} has no listing for ${extension} that accepts trusted publishing: ${error.message}`, 1, [

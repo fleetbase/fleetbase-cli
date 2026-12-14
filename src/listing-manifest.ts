@@ -37,8 +37,8 @@ const FILE_EXTENSIONS = /\.(md|markdown|txt)$/i;
 const HTTP_URL = /^https?:\/\/[^\s]+$/i;
 /** Plain-text lists: most items, most characters per item. */
 export const LIST_FIELDS = { highlights: 'points', setup_steps: 'steps' } as const;
-const LIST_MAX_ITEMS = 5;
-const LIST_ITEM_LENGTH = 120;
+export const LIST_MAX_ITEMS = 5;
+export const LIST_ITEM_LENGTH = 120;
 
 /** A value that names a file in the extension (`README.md`, `docs/overview.md`) rather than holding text. */
 export function isFileReference(value: unknown): value is string {

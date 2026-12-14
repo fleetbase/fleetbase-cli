@@ -26,6 +26,11 @@ jobs:
 
 A complete workflow is in [examples/publish-on-tag.yml](examples/publish-on-tag.yml).
 
+`@v2` follows the latest 2.x release of this repository; pin `@v2.0.2` (or a commit) to stay on
+one. The tag pins the action's own steps, not the CLI: the action installs `@fleetbase/cli` from
+npm at the `cli-version` input (`^2.0.0-0` by default, so the newest 2.x). Set `cli-version` to
+an exact version to pin the CLI as well.
+
 ## Setting up trusted publishing
 
 1. The listing must exist. Trusted publishing tokens can publish releases but cannot create
@@ -49,8 +54,9 @@ check run.
 
 ## With a token instead
 
-Pass a personal token with the `publish` scope (`flb token create --name ci --scopes publish`)
-as `token`. It takes precedence over trusted publishing, and is the only way to publish a
+Pass a personal token with the `publish` scope as `token`. Create it with
+`flb token create --name ci --scopes publish --show-token`, which prints it once (`token create`
+refuses to run without `--show-token` or `--save`). It takes precedence over trusted publishing, and is the only way to publish a
 listing's first release from CI. A job-level `FLB_TOKEN` environment variable does the same.
 
 ```yaml
@@ -88,9 +94,34 @@ listing's first release from CI. A job-level `FLB_TOKEN` environment variable do
 | `channel` | The release channel |
 | `extension` | The listing slug |
 
-The step also writes the release and its check results to the job summary. It fails when
-the checks fail, when a requested submit was refused (the listing is not ready), or when
-anything before the upload fails; the outputs are set whenever the upload happened.
+The step also writes the release and its check results to the job summary. It fails when:
+
+- the checks fail (exit 1);
+- a requested submit was refused because the listing is not ready (exit 1);
+- the checks are still running when `timeout` runs out (exit 2);
+- anything before the upload fails (exit 1).
+
+The outputs and the job summary are set when `flb publish` printed the release, which it does
+after the upload, also when the checks failed or the submit was refused. They stay empty when
+the step stops before the upload, and on a timeout: the release was uploaded and keeps running
+its checks, but `flb publish` exits 2 without printing it. Follow it with
+`flb release status --watch` from the extension's directory.
+
+## What the action runs
+
+The `Publish` step runs:
+
+```bash
+flb publish <path> --json --timeout <timeout> [--registry <registry>] [--channel <channel>] \
+  [--submit] [--no-wait] [--notes <notes>] [--notes-file <notes-file>] [<args>…]
+```
+
+- `--registry` is passed whenever the `registry` input is not empty, and it defaults to
+  `https://registry.fleetbase.io`. A job-level `FLB_REGISTRY` is therefore ignored unless you set
+  `registry: ''`.
+- `--submit` is passed only when `submit` is `true`, and `--no-wait` only when `wait` is `false`.
+- `token` becomes `FLB_TOKEN` and `oidc-audience` becomes `FLB_OIDC_AUDIENCE` for the step; when
+  they are empty, a job-level `FLB_TOKEN` or `FLB_OIDC_AUDIENCE` is used as it is.
 
 ## What the build needs
 

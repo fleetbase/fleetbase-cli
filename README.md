@@ -8,7 +8,8 @@ npm install -g @fleetbase/cli
 flb --help
 ```
 
-Requires Node.js 20.10 or later.
+Requires Node.js 20.10 or later; `flb build` also needs npm 7.18 or later (Node.js 20.10 ships
+npm 10).
 
 ## Install Fleetbase
 
@@ -50,29 +51,49 @@ price and permissions are published as soon as their checks pass.
 
 | Command | Does |
 | --- | --- |
-| `flb login [--email] [--password-stdin]` | Logs in with `POST /v1/auth/login` and stores a token scoped to `read, publish, instance:register` for 90 days (`--scopes`, `--expires`) |
+| `flb login [--email] [--password-stdin]` | Logs in with `POST /v1/auth/login` and stores a token scoped to `read, publish, instance:register` for 90 days (`--scopes`, `--expires`), named `flb on <hostname>` (`--name`) |
 | `flb login --token [flbp_…]` / `--token-stdin` | Stores an existing personal token after checking it with the service |
 | `flb logout [--local]` | Revokes the token on the service and removes it from the config |
 | `flb whoami` | The account, organizations and token in use |
 | `flb register` / `flb verify [--resend]` | Account creation and email verification from the terminal |
-| `flb token create --name ci --scopes publish --expires 180d --show-token` | A new personal token, printed once (`--save` stores it instead) |
+| `flb token create --name ci --scopes publish --expires 180d --show-token` | A new personal token. `--name` is required, and so is one of `--show-token` (print it once) or `--save` (store it in the config instead). Scopes: `read`, `publish`, `install`, `instance:register`, `review`, `admin`, `*`; `review` and `admin` work only for Fleetbase staff |
 | `flb token list` / `flb token revoke <id…>` | Masked list; revoke by `tok_` id |
 | `flb init [dir]` | Scaffolds from [fleetbase/starter-extension](https://github.com/fleetbase/starter-extension): package names under your organization, PHP namespace, engine route, and an `extension.json` with `compat` ranges |
 | `flb build [--prebuilt --console <path>]` | Engine tarball (`npm pack`), api archive (Composer layout), optional prebuilt engine dist, and `.fleetbase/release.json` |
-| `flb bump <version\|patch\|minor\|major\|prerelease>` | One version in extension.json, package.json and composer.json |
+| `flb bump <version\|major\|minor\|patch\|premajor\|preminor\|prepatch\|prerelease> [--preid beta] [-p <path>]` | One version in extension.json, package.json and composer.json. `--preid` names the pre-release for `pre*` bumps (default `beta`) |
 | `flb publish [--channel beta] [--submit]` | Creates the draft listing if needed, uploads the release, streams the check results. In GitHub Actions it can use trusted publishing (`--oidc`, see below) |
 | `flb release list\|status\|submit\|withdraw\|yank` | Release lifecycle, by `rel_` id or by version inside the extension |
-| `flb listing list\|show\|update\|pull\|categories` | The catalog listing: subtitle, description, category, tags, URLs, icon (`--file listing.json` for several at once); shows what is still needed before a first release can be submitted. `pull` writes the current listing into extension.json's `listing` block |
+| `flb listing list\|show\|update\|pull\|categories` | The catalog listing: subtitle, description, promotional text (the page's overview), category, tags, URLs, icon, highlights and setup steps (`--highlight`, `--setup-step`, repeated; `--file listing.json` for several fields at once); shows what is still needed before a first release can be submitted. `pull` writes the current listing into extension.json's `listing` block |
 | `flb search [query]` / `flb info <slug>` | The public catalog |
 | `flb instance code` | A one-time registration code to paste into an instance |
 | `flb instance register --path <fleetbase>\|--docker` | Registers the instance itself: mints a code and pipes it to `php artisan registry:register --code-stdin`, so the instance token stays in the instance's encrypted settings. Without a target (or with `--store-token`) the CLI exchanges the code and keeps the token in the config file. Registering an instance again rotates it on the service rather than creating a second one: the instance (or, with `--store-token`, the config entry for the same `--path` or `--host`) sends its current token, the service also matches the same host in the same organization, and the instance keeps its id, installs and licence seats with a new token ("Re-registered …"). Under Octane the new registration applies to the running workers without a reload |
-| `flb instance status\|updates\|list\|forget` | The instance as the service sees it, its licences and available updates |
+| `flb instance status\|updates\|list\|forget` | The instance as the service sees it, its licences and available updates. `status` and `updates` need the instance token, so they work only for instances registered without `--path`/`--docker`, or with `--store-token` |
 | `flb install <ext>[@version]` / `flb update` / `flb uninstall` | Runs `php artisan registry:install\|update\|uninstall` on an instance (`--path` or `--docker [service]`) and follows the job |
 | `flb install-fleetbase [--directory] [--environment] [--host] [--app-name] [--non-interactive]` | Installs Fleetbase itself with Docker through the setup wizard ([`@fleetbase/installer`](packages/installer)) |
 | `flb doctor [--path\|--docker]` | Config, registry connectivity, token validity and scopes, instances, local tools, the instance's installer |
 | `flb config list\|get\|set\|unset\|path` | `registry` and `organization` defaults |
 
 Every command takes `--registry <url>` (or `FLB_REGISTRY`); most take `--json`.
+
+The v1 commands (`set-auth`, `generate-token`, `bundle`, `bundle-upload`, `upload-bundle`,
+`unpublish`, `version-bump`, `resend-verification`) and the 0.0.x `flb version` are kept as
+hidden commands that exit 1 and name what replaced them.
+
+### Environment and exit codes
+
+| Variable | Effect |
+| --- | --- |
+| `FLB_TOKEN` | A personal token to use instead of the stored login; never written to disk |
+| `FLB_REGISTRY` | Registry Service URL when `--registry` is not given |
+| `FLEETBASE_HOME` | Directory of `config.json` (default `~/.fleetbase`) |
+| `FLB_OIDC_AUDIENCE` | Audience of the GitHub OIDC token for trusted publishing |
+| `FLB_STARTER_TEMPLATE` | Default of `flb init --template` (default: fleetbase/starter-extension) |
+| `FLB_DEBUG` | Print the stack trace of unexpected errors |
+| `CI=true` | No prompts: a command that would ask fails with the flag to pass instead. The same happens without a terminal |
+
+Exit codes: `0` success; `1` an error, failed checks or a refused submit; `2` the release was
+still checking when `--timeout` ran out (`publish`, `release status --watch`, `release submit`);
+`130` a confirmation was declined.
 
 ## Configuration and tokens
 
@@ -96,6 +117,13 @@ directory), written with mode 600 in a 700 directory:
     "instances": { "inst_…": { "registry": "https://registry.fleetbase.io", "token": "flbi_…" } }
 }
 ```
+
+Each `hosts` entry may also carry `tokenName`, `source` (`login`, `pasted` or `token-create`),
+`instance` (the instance `flb instance status` uses by default) and `savedAt`. An instance
+registered with `--path` or `--docker` has no `token`: it keeps its own, and its entry has
+`tokenHint` and `target` instead. The organization a command uses is, in order: `--organization`,
+the one saved for the registry (`hosts.<host>.organization`, set by `flb login -o`), then
+`defaultOrganization` (`flb config set organization`).
 
 `host`, `registry`, `tokens` (by host) and `defaultOrganization` are the keys the 0.0.x CLI
 wrote; they are read as they are and unknown keys are kept. A 0.0.x token is not a Registry
@@ -138,8 +166,12 @@ jobs:
 ```
 
 The action ([action/README.md](action/README.md), example in
-[action/examples/publish-on-tag.yml](action/examples/publish-on-tag.yml)) installs the CLI,
-runs `flb publish --json --submit` and exposes the release id, version and status as outputs.
+[action/examples/publish-on-tag.yml](action/examples/publish-on-tag.yml)) installs the CLI from
+npm (`cli-version`, default `^2.0.0-0`), runs `flb publish <path> --json --timeout <timeout>`
+with `--registry` (default `https://registry.fleetbase.io`, so a job-level `FLB_REGISTRY` only
+applies with `registry: ''`) and `--submit` (on by default), and exposes the release id,
+version, status, channel and listing slug as outputs. `@v2` follows the latest 2.x release;
+pin `@v2.x.y` to stay on one.
 
 Without the action, run `flb publish` in a job with `id-token: write`. It picks its token in
 this order: `FLB_TOKEN`; a trusted publishing exchange when the job can request an OIDC token
@@ -162,8 +194,8 @@ the api version must be one Composer can install), then writes to
 | `api-<v>.tar.gz` | `package/` + composer.json, the directories its `autoload` maps point at, README/LICENSE/CHANGELOG; `autoload-dev` paths, `archive.exclude` patterns, vendor directories and secret-looking files (`.env`, `auth.json`, keys) are left out |
 | `dist-<v>.tar.gz` | With `--prebuilt --console <path>`: ember-core's `build-engine-release` run in a console checkout that has this version of the engine installed, as the `<package>/` folder with its `manifest.json`. `--console-dist <dir>` reuses an existing console build |
 
-The prebuilt dist needs an ember-core with runtime engines
-([fleetbase/ember-core#99](https://github.com/fleetbase/ember-core/pull/99)) in the console.
+The prebuilt dist needs a console with runtime engines: `@fleetbase/ember-core` 0.4.0 or later,
+which console 0.9.0 ships.
 
 ### Compatibility in extension.json
 
@@ -172,7 +204,7 @@ releases they can run:
 
 ```json
 "compat": {
-    "console": ">=0.8.0 <0.10.0",
+    "console": ">=0.9.0 <1.0.0",
     "api": "^2.0",
     "extensions": { "@fleetbase/fleetops-engine": ">=0.6" }
 }
@@ -183,6 +215,12 @@ releases they can run:
   version range, at most 20).
 - `flb build` checks every range; the release upload carries the whole file to the registry.
 
+### Reusing a build
+
+`flb publish` reuses the last build while extension.json, the archives and the extension's files
+are unchanged (`node_modules`, `vendor`, `server_vendor`, `.git` and `.fleetbase` do not count);
+otherwise it builds again. `--rebuild` always does.
+
 ## The listing in extension.json
 
 `extension.json` can carry the catalog listing in a `listing` block, so the repository is the
@@ -191,8 +229,8 @@ source of truth and CI publishes a complete extension:
 ```json
 "listing": {
     "subtitle": "LocoNav telematics for Fleet-Ops",
-    "description": "docs/description.md",
-    "promotional_text": "README.md",
+    "description": "Live vehicle positions, trips and alerts in Fleet-Ops.",
+    "promotional_text": "docs/overview.txt",
     "category": "telematics",
     "tags": ["telematics", "loconav"],
     "languages": ["en"],
@@ -205,10 +243,15 @@ source of truth and CI publishes a complete extension:
 }
 ```
 
-- `description` and `promotional_text` take the text itself or the relative path of a Markdown
-  or text file in the extension, which the CLI reads.
+- `promotional_text` is the overview on the extension page. `description` is the short text
+  search uses; the page shows it only when `promotional_text` is empty. Both take the text itself
+  or the relative path of a `.md`, `.markdown` or `.txt` file in the extension, which the CLI
+  reads as it is. The registry website shows sanitised HTML, and plain text as paragraphs; it
+  does not render Markdown.
 - `highlights` ("What you'll get") and `setup_steps` ("After you install", shown numbered) are
-  plain text, at most 5 items of up to 120 characters each.
+  plain text, at most 5 items of up to 120 characters each. `flb listing update` sets them with
+  repeated `--highlight` and `--setup-step` flags.
+- `links.terms` is the field `flb listing update` sets with `--tos` (or `--terms`).
 - The top-level `keywords` and `repository` fill `tags` and `links.repo` when the block leaves
   them out.
 - `flb build` validates the block (and that the files it names exist). `flb publish` applies it
@@ -257,7 +300,13 @@ npm run test:e2e         # against a local Registry Service, see test/e2e/run.sh
 
 The end-to-end script needs a running service (`php artisan migrate --seed &&
 php artisan registry:seed --seed-release && php artisan serve` with `QUEUE_CONNECTION=sync`)
-and `FLB_E2E_SERVICE` pointing at its checkout; CI runs it against `fleetbase/registry@v2`.
+and `FLB_E2E_SERVICE` pointing at its checkout; CI runs it against `fleetbase/registry@main`,
+the branch that deploys.
+
+`npm run build` also writes `dist/commands.json` (`scripts/commands-json.mjs`), which ships in the
+package: every command with its arguments, options and defaults, the environment variables the
+CLI reads and its exit codes, as data. The CLI reference on fleetbase.io is generated from it.
+The v1 commands kept as hidden stubs are listed with `"removed"` and their replacement.
 
 ## License
 
