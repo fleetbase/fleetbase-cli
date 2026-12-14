@@ -7,7 +7,7 @@ import { CliError } from './util.js';
 /**
  * extension.json, checked locally against the same rules as the service's `manifest`,
  * `compat`, `package_names` and `version` checks, so `flb build` fails before an upload would.
- * Schema: registry-bridge `server/resources/schemas/extension.schema.json` (draft 2020-12).
+ * Schema: the registry's `resources/schemas/extension.schema.json` (fleetbase/registry, draft 2020-12).
  */
 
 /**

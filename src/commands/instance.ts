@@ -50,14 +50,14 @@ export function register(program: Command): void {
 
     instance
         .command('status')
-        .description('Show a registered instance as the service sees it, with its licences')
+        .description('Show a registered instance as the service sees it, with its licences (only instances whose token this machine keeps: registered without --path/--docker, or with --store-token)')
         .argument('[id]', 'instance id (default: the last one registered for this registry)')
         .option('--json', 'print JSON')
         .action((id: string | undefined, _opts, command: Command) => instanceStatus(context(command), id));
 
     instance
         .command('updates')
-        .description('Extensions on the instance with a newer compatible release')
+        .description('Extensions on the instance with a newer compatible release (only instances whose token this machine keeps, as for status)')
         .argument('[id]', 'instance id')
         .option('-c, --channel <channel>', 'include beta releases with beta')
         .option('--json', 'print JSON')
