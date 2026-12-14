@@ -26,7 +26,7 @@
         "packages/*"
     ],
     "scripts": {
-        "build": "tsc -p tsconfig.build.json",
+        "build": "tsc -p tsconfig.build.json && node scripts/commands-json.mjs",
         "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
         "typecheck": "tsc -p tsconfig.json --noEmit",
         "test": "vitest run",
