@@ -1,8 +1,10 @@
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
+import semver from 'semver';
 import * as tar from 'tar';
 import type { LoadedExtension } from './manifest.js';
 import { log } from './output.js';
@@ -37,6 +39,8 @@ export interface ReleaseFile {
     version: string;
     channel?: string;
     manifestSha256: string;
+    /** sourcesSha256() when the build finished; a build without it (flb 2.0.2 and earlier) is stale */
+    sourcesSha256?: string;
     builtAt: string;
     cli: string;
     files: { engine?: BuiltFile; api?: BuiltFile; dist?: BuiltFile };
@@ -90,6 +94,28 @@ function describe(root: string, file: string, extra: Partial<BuiltFile> = {}): B
 
 // ─── engine ──────────────────────────────────────────────────────────────────
 
+/** `npm pack --pack-destination` arrived in npm 7.18; npm 6 fails with ENOLOCAL. */
+export const MIN_NPM = '7.18.0';
+
+/** Why this npm cannot pack the engine, or null when it can (or its version is unknown). */
+export function npmTooOld(version: string): string | null {
+    const parsed = semver.coerce(version.trim());
+    if (!parsed || semver.gte(parsed, MIN_NPM)) {
+        return null;
+    }
+    return `npm ${parsed.version} is too old: flb build needs npm ${MIN_NPM} or later (npm pack --pack-destination).`;
+}
+
+const NPM_HINT = 'Node.js 20.10 and later come with npm 10: use that npm, or run `npm install -g npm`.';
+
+async function assertNpm(cwd: string): Promise<void> {
+    const result = await run('npm', ['--version'], { cwd });
+    const problem = result.code === 0 ? npmTooOld(result.stdout) : null;
+    if (problem) {
+        throw new CliError(problem, 1, [NPM_HINT]);
+    }
+}
+
 /** npm would pack an earlier build into the next one unless .fleetbase/ is ignored. */
 export function ensureNpmIgnore(ext: LoadedExtension): string | null {
     if (Array.isArray(ext.engine?.json.files)) {
@@ -106,6 +132,7 @@ export function ensureNpmIgnore(ext: LoadedExtension): string | null {
 }
 
 export async function packEngine(ext: LoadedExtension, outDir: string, options: BuildOptions): Promise<BuiltFile> {
+    await assertNpm(ext.root);
     const added = ensureNpmIgnore(ext);
     if (added) {
         log.info(`  added /.fleetbase/ to ${path.relative(process.cwd(), added) || '.npmignore'} so builds are not packed into the engine`);
@@ -114,7 +141,8 @@ export async function packEngine(ext: LoadedExtension, outDir: string, options: 
     const args = ['pack', '--json', '--pack-destination', outDir, ...(options.ignoreScripts ? ['--ignore-scripts'] : [])];
     const result = await run('npm', args, { cwd: ext.root });
     if (result.code !== 0) {
-        throw new CliError(`npm pack failed:\n${(result.stderr || result.stdout).trim()}`);
+        const output = (result.stderr || result.stdout).trim();
+        throw new CliError(`npm pack failed:\n${output}`, 1, /ENOLOCAL|pack-destination/.test(output) ? [`flb build needs npm ${MIN_NPM} or later. ${NPM_HINT}`] : []);
     }
 
     let filename: string | undefined;
@@ -340,6 +368,36 @@ export async function buildDist(ext: LoadedExtension, outDir: string, options: B
 
 // ─── build ───────────────────────────────────────────────────────────────────
 
+/** Not part of a build's sources: dependencies, VCS data and build output. */
+const NOT_SOURCES = new Set(['.git', 'node_modules', BUILD_DIR, 'vendor', 'server_vendor']);
+
+/**
+ * One hash over the extension's files, by path and content, leaving out NOT_SOURCES. A build records it, so
+ * `flb publish` rebuilds after a code change even when the version and extension.json are unchanged.
+ */
+export function sourcesSha256(root: string): string {
+    const hash = crypto.createHash('sha256');
+    const walk = (dir: string) => {
+        const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+        for (const entry of entries) {
+            if (NOT_SOURCES.has(entry.name)) {
+                continue;
+            }
+            const full = path.join(dir, entry.name);
+            const relative = path.relative(root, full).split(path.sep).join('/');
+            if (entry.isSymbolicLink()) {
+                hash.update(`link ${relative} ${fs.readlinkSync(full)}\n`);
+            } else if (entry.isDirectory()) {
+                walk(full);
+            } else if (entry.isFile()) {
+                hash.update(`file ${relative} ${sha256File(full)}\n`);
+            }
+        }
+    };
+    walk(root);
+    return hash.digest('hex');
+}
+
 export function releaseFilePath(root: string): string {
     return path.join(root, BUILD_DIR, RELEASE_FILE);
 }
@@ -371,6 +429,8 @@ export async function build(ext: LoadedExtension, options: BuildOptions): Promis
         version: ext.manifest.version,
         ...(ext.manifest.channel ? { channel: ext.manifest.channel } : {}),
         manifestSha256: sha256File(ext.manifestPath),
+        // after the archives: npm pack's prepack scripts and .npmignore are part of what was built
+        sourcesSha256: sourcesSha256(ext.root),
         builtAt: new Date().toISOString(),
         cli: options.cliVersion,
         files,
@@ -403,6 +463,12 @@ export function readRelease(ext: LoadedExtension): { release?: ReleaseFile; stal
         if (!fs.existsSync(absolute) || sha256File(absolute) !== built!.sha256) {
             return { stale: `the ${kind} archive is missing or changed` };
         }
+    }
+    if (!release.sourcesSha256) {
+        return { stale: 'the build does not record its source files (built by flb 2.0.2 or earlier)' };
+    }
+    if (release.sourcesSha256 !== sourcesSha256(ext.root)) {
+        return { stale: 'files changed since the build' };
     }
     return { release };
 }

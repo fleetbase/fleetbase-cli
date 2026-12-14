@@ -100,16 +100,16 @@ export function findExtensionRoot(start: string): string {
 }
 
 /** Composer can install X.Y.Z with -alpha, -beta, -RC, -patch/-pl/-p suffixes (optionally numbered); not -next.1 and the like. */
+/**
+ * The registry's `Semver::COMPOSER_PATTERN` (fleetbase/registry `app/Support/Semver.php`), which its `version`
+ * check applies to a release with an api: x.y.z with an optional stable/alpha/beta/RC/patch suffix and dotted
+ * numbers. No `-dev`, no build metadata. `(?:[.-]?\d)*` matches what the registry's `(?:[.-]?\d+)*` does, one
+ * digit at a time, so it cannot backtrack exponentially.
+ */
+export const COMPOSER_VERSION = /^v?\d+\.\d+\.\d+(?:-?(?:stable|beta|b|RC|alpha|a|patch|pl|p)(?:[.-]?\d)*)?$/i;
+
 export function composerInstallable(version: string): boolean {
-    const parsed = semver.parse(version);
-    if (!parsed) {
-        return false;
-    }
-    if (parsed.prerelease.length === 0) {
-        return true;
-    }
-    const pre = parsed.prerelease.join('.');
-    return /^(alpha|beta|rc|a|b|patch|pl|p|dev)(\.?\d+)?$/i.test(pre);
+    return COMPOSER_VERSION.test(version);
 }
 
 export function validRange(range: string, kind: 'console' | 'api'): boolean {
@@ -245,7 +245,7 @@ export function loadExtension(start = '.'): LoadedExtension {
                 problems.push(`composer.json version ${json.version} does not match extension.json version ${manifest.version} (remove it from composer.json or keep them equal; \`flb bump\` updates all three).`);
             }
             if (typeof manifest.version === 'string' && isSemver(manifest.version) && !composerInstallable(manifest.version)) {
-                problems.push(`Composer cannot install version ${manifest.version}: use -alpha, -beta or -RC pre-release suffixes when the extension has an api.`);
+                problems.push(`Composer cannot install version ${manifest.version}: use -alpha, -beta or -RC pre-release suffixes (no -dev, no build metadata) when the extension has an api.`);
             }
             api = { name: json.name, version: json.version, file, json };
         }
