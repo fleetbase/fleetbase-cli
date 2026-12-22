@@ -52,6 +52,28 @@ describe('init', () => {
         expect(read(dir, 'addon/extension.js')).toContain("registerHeaderMenuItem('Fleet Insights', 'console.fleet-insights'");
         expect(read(dir, 'app/routes/home.js')).toContain('@acme/fleet-insights-engine/routes/home');
         expect(read(dir, 'translations/en-us.yaml')).toMatch(/^fleet-insights:\n {2}extension-name: Fleet Insights/);
+        // the sample items, settings, permissions and widget take the extension's names
+        for (const file of ['addon/adapters/fleet-insights.js', 'addon/adapters/fleet-insights-item.js', 'addon/serializers/fleet-insights.js', 'addon/serializers/fleet-insights-item.js', 'addon/models/fleet-insights-item.js', 'app/adapters/fleet-insights-item.js', 'app/models/fleet-insights-item.js', 'addon/styles/fleet-insights-engine.css', 'server/src/Auth/Schemas/FleetInsights.php', 'server/migrations/2026_12_23_000001_create_fleet_insights_items_table.php', 'server/tests/FleetInsightsTest.php', 'tests/unit/models/fleet-insights-item-test.js']) {
+            expect(fs.existsSync(path.join(dir, file)), file).toBe(true);
+        }
+        expect(read(dir, 'addon/adapters/fleet-insights.js')).toContain("class FleetInsightsAdapter extends ApplicationAdapter");
+        expect(read(dir, 'addon/adapters/fleet-insights.js')).toContain("namespace = 'fleet-insights/int/v1';");
+        expect(read(dir, 'addon/adapters/fleet-insights.js')).toContain(".replace(/^fleet-insights-/, '')");
+        expect(read(dir, 'addon/adapters/fleet-insights-item.js')).toContain("from './fleet-insights';");
+        expect(read(dir, 'app/models/fleet-insights-item.js')).toContain('@acme/fleet-insights-engine/models/fleet-insights-item');
+        expect(read(dir, 'addon/serializers/fleet-insights.js')).toContain(".replace(/^fleet_insights_/, '')");
+        expect(read(dir, 'addon/models/fleet-insights-item.js')).toContain('class FleetInsightsItemModel');
+        expect(read(dir, 'addon/routes/virtual.js')).toContain("lookupMenuItem('engine:fleet-insights'");
+        expect(read(dir, 'addon/templates/items/index/edit.hbs')).toContain('@saveDisabled={{cannot "fleet-insights update item"}}');
+        expect(read(dir, 'addon/extension.js')).toContain("id: 'fleet-insights-items-overview'");
+        expect(read(dir, 'addon/extension.js')).toContain("name: 'Fleet Insights items'");
+        expect(read(dir, 'translations/en-us.yaml')).toContain('title: Fleet Insights settings');
+        const schema = read(dir, 'server/src/Auth/Schemas/FleetInsights.php');
+        expect(schema).toContain('class FleetInsights');
+        expect(schema).toContain("public string $name = 'fleet-insights';");
+        expect(schema).toContain("public string $policyName = 'FleetInsights';");
+        expect(read(dir, 'server/src/Models/Item.php')).toContain("protected $table = 'fleet_insights_items';");
+        expect(read(dir, 'server/src/Http/Controllers/SettingController.php')).toContain('["fleet-insights {$action} settings", \'fleet-insights * settings\', \'fleet-insights *\']');
         expect(read(dir, '.npmignore')).toMatch(/^\/\.fleetbase\/$/m);
         expect(read(dir, '.gitignore')).toMatch(/^\/\.fleetbase\/$/m);
 
@@ -80,13 +102,13 @@ describe('init', () => {
         const dir = path.join(tempDir(), 'x');
         const out = capture();
         expect(await flb('init', dir, '--name', 'Thing', '--organization', 'acme', '--template', STARTER, '--yes', '--no-git')).toBe(0);
-        expect(DEFAULT_COMPAT).toEqual({ console: '>=0.9.0 <1.0.0', api: '^2.0' });
+        expect(DEFAULT_COMPAT).toEqual({ console: '>=0.10.0 <1.0.0', api: '^2.0' });
         const manifest = JSON.parse(read(dir, 'extension.json'));
         expect(manifest.compat).toEqual(DEFAULT_COMPAT);
         expect(manifest.author).toBeUndefined();
         expect(JSON.parse(read(dir, 'package.json')).author).toBeUndefined();
         expect(JSON.parse(read(dir, 'composer.json')).authors).toEqual([]);
-        expect(out.stderr).toMatch(/compat console >=0\.9\.0 <1\.0\.0, api \^2\.0/);
+        expect(out.stderr).toMatch(/compat console >=0\.10\.0 <1\.0\.0, api \^2\.0/);
         expect(out.stderr).toMatch(/flb listing show/);
     });
 

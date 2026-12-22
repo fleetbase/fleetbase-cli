@@ -1,2 +1,49 @@
 starter:
   extension-name: Starter
+  common:
+    new: New
+    edit: Edit
+    delete: Delete
+    refresh: Refresh
+    retry: Try again
+  home:
+    title: Starter
+    description: A sample extension built on the window UI. Open its items or its settings.
+  items:
+    title: Items
+    record: item
+    records: items
+    new: New item
+    edit: Edit {name}
+    created: Item "{name}" was created.
+    saved: Item "{name}" was saved.
+    columns:
+      name: Name
+      id: ID
+      price: Price
+      status: Status
+      created: Created
+    fields:
+      description: Description
+    status:
+      active: Active
+      archived: Archived
+    empty:
+      title: No items yet
+      description: Items you create show up here.
+  settings:
+    title: Starter settings
+    saved: Settings saved.
+    new-items: New items
+    new-items-help: What a new item starts with.
+    default-status: Status
+    default-status-sub: The status a new item gets.
+    default-currency: Currency
+    list: Items list
+    show-archived: Show archived items
+    show-archived-sub: List archived items with the active ones.
+  widget:
+    title: Starter items
+    open: Open
+    total: Items
+    error: The items could not be loaded.
