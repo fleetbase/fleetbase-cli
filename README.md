@@ -58,7 +58,7 @@ price and permissions are published as soon as their checks pass.
 | `flb register` / `flb verify [--resend]` | Account creation and email verification from the terminal |
 | `flb token create --name ci --scopes publish --expires 180d --show-token` | A new personal token. `--name` is required, and so is one of `--show-token` (print it once) or `--save` (store it in the config instead). Scopes: `read`, `publish`, `install`, `instance:register`, `review`, `admin`, `*`; `review` and `admin` work only for Fleetbase staff |
 | `flb token list` / `flb token revoke <id…>` | Masked list; revoke by `tok_` id |
-| `flb init [dir]` | Scaffolds from [fleetbase/starter-extension](https://github.com/fleetbase/starter-extension): package names under your organization, PHP namespace, engine route, and an `extension.json` with `compat` ranges |
+| `flb init [dir]` | Scaffolds from [fleetbase/starter-extension](https://github.com/fleetbase/starter-extension), a window-UI extension (an items list and sheet, a settings page, a permission schema and a dashboard widget): package names under your organization, PHP namespace, engine route, API namespace, model, table and permission names, and an `extension.json` with `compat` ranges (console `>=0.10.0 <1.0.0`, the window UI, unless `--console` says otherwise) |
 | `flb build [--prebuilt --console <path>]` | Engine tarball (`npm pack`), api archive (Composer layout), optional prebuilt engine dist, and `.fleetbase/release.json` |
 | `flb bump <version\|major\|minor\|patch\|premajor\|preminor\|prepatch\|prerelease> [--preid beta] [-p <path>]` | One version in extension.json, package.json and composer.json. `--preid` names the pre-release for `pre*` bumps (default `beta`) |
 | `flb publish [--channel beta] [--submit]` | Creates the draft listing if needed, uploads the release, streams the check results. In GitHub Actions it can use trusted publishing (`--oidc`, see below) |
@@ -204,8 +204,8 @@ releases they can run:
 
 ```json
 "compat": {
-    "console": ">=0.9.0 <1.0.0",
-    "api": "^2.0",
+    "console": ">=0.10.0 <1.0.0",
+    "api": "^2.1",
     "extensions": { "@fleetbase/fleetops-engine": ">=0.6" }
 }
 ```

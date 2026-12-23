@@ -1,0 +1,13 @@
+{{! @pojoResource skips the panel's own `<schema> update <model name>` check (it would ask for "starter update starter-item"); the extension's permission is checked here instead. }}
+<Layout::Resource::Panel
+    @resource={{@model}}
+    @headerTitle={{t "starter.items.edit" name=@model.name}}
+    @modelName="Item"
+    @sheetWidth="md"
+    @saveTask={{this.save}}
+    @pojoResource={{true}}
+    @saveDisabled={{cannot "starter update item"}}
+    @onPressCancel={{this.cancel}}
+>
+    <Item::Form @item={{@model}} />
+</Layout::Resource::Panel>

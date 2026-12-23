@@ -17,11 +17,12 @@ import { CliError, slugify, splitList, studly } from '../util.js';
 
 export const STARTER_TEMPLATE = 'https://github.com/fleetbase/starter-extension.git';
 /**
- * What `flb build` produces needs runtime engines, which arrived in @fleetbase/ember-core 0.4.0 (console 0.9.0), and
- * core-api 2.x. Nothing in a later 0.x console is known to break extensions, so the range runs up to 1.0.
- * compat.extensions (not set here) names other extensions this one needs, with the versions it works with.
+ * The starter is built for the window UI: its services arrived in @fleetbase/ember-core 0.5.0 and its components in
+ * @fleetbase/ember-ui 0.5.0, both first in console 0.10.0. core-api 2.x. Nothing in a later 0.x console is known to
+ * break extensions, so the range runs up to 1.0. compat.extensions (not set here) names other extensions this one
+ * needs, with the versions it works with.
  */
-export const DEFAULT_COMPAT = { console: '>=0.9.0 <1.0.0', api: '^2.0' };
+export const DEFAULT_COMPAT = { console: '>=0.10.0 <1.0.0', api: '^2.1' };
 export const INITIAL_VERSION = '0.1.0';
 
 const SKIP = new Set(['.git', 'node_modules', 'server_vendor', 'vendor', 'dist', 'tmp', '.php-cs-fixer.cache']);
@@ -213,9 +214,13 @@ function quoteSingle(value: string): string {
     return value.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 }
 
-function replacements(names: Names, description: string): [RegExp, string][] {
+/** A replacement is literal text (never `$` patterns, so names cannot inject them) or a function of the match. */
+type Replacement = string | ((match: string, ...groups: string[]) => string);
+
+function replacements(names: Names, description: string): [RegExp, Replacement][] {
     const ns = names.namespace;
     const nsEscaped = ns.replace(/\\/g, '\\\\');
+    const snake = names.slug.replace(/-/g, '_');
     return [
         [/@fleetbase\/starter-engine/g, names.npm],
         [/fleetbase\/(starter-api|extension-starter)/g, names.composer],
@@ -236,6 +241,17 @@ function replacements(names: Names, description: string): [RegExp, string][] {
         [/Starter extension service provider/g, `${names.name} extension service provider`],
         [/'Samp?le starter extension for developing in Fleetbase\.'/g, `'${quoteSingle(description)}'`],
         [/Welcome to your Fleetbase starter extension\./g, `Welcome to ${escapeHtml(names.name)}.`],
+        // the sample items, settings, permissions and widget (starter 0.10, the window UI)
+        [/\bStarter (items|settings)\b/g, (_, what) => `${names.name} ${what}`],
+        [/^(\s*)title: Starter$/gm, (_, indent) => `${indent}title: ${names.name}`],
+        [/\bclass Starter\b/g, `class ${names.studly}`],
+        [/\$policyName = 'Starter'/g, `$policyName = '${names.studly}'`],
+        [/\$name = 'starter'/g, `$name = '${names.slug}'`],
+        [/\bStarter(?=(Adapter|Serializer|ItemModel|Test)\b)/g, names.studly],
+        [/(engine:|\.\/|\/(?:adapters|serializers|models)\/)starter\b/g, (_, before) => `${before}${names.slug}`],
+        [/\bstarter (?=(create|update|delete|view|list|\*|\{|<))/g, `${names.slug} `],
+        [/(?<![\w@]|fleetbase\/)starter_/g, `${snake}_`],
+        [/(?<![\w@]|fleetbase\/)starter(?=[-.:/])/g, names.slug],
     ];
 }
 
@@ -270,17 +286,30 @@ export async function scaffold(root: string, names: Names, details: ScaffoldDeta
             return;
         }
         const before = fs.readFileSync(file, 'utf8');
-        const after = rules.reduce((text, [pattern, replacement]) => text.replace(pattern, () => replacement), before);
+        const after = rules.reduce((text, [pattern, replacement]) => text.replace(pattern, typeof replacement === 'function' ? replacement : () => replacement), before);
         if (after !== before) {
             fs.writeFileSync(file, after);
         }
     });
 
     // 2. file renames
+    const snake = names.slug.replace(/-/g, '_');
     const renames: [string, string][] = [
         ['server/config/starter.php', `server/config/${names.slug}.php`],
         ['server/src/Providers/StarterServiceProvider.php', `server/src/Providers/${names.studly}ServiceProvider.php`],
         ['server/src/Http/Controllers/StarterResourceController.php', `server/src/Http/Controllers/${names.studly}ResourceController.php`],
+        ['server/src/Auth/Schemas/Starter.php', `server/src/Auth/Schemas/${names.studly}.php`],
+        ['server/tests/StarterTest.php', `server/tests/${names.studly}Test.php`],
+        ['server/migrations/2026_12_23_000001_create_starter_items_table.php', `server/migrations/2026_12_23_000001_create_${snake}_items_table.php`],
+        ['addon/styles/starter-engine.css', `addon/styles/${names.npm.split('/').pop()}.css`],
+        ...['addon', 'app'].flatMap((dir) => [
+            [`${dir}/adapters/starter.js`, `${dir}/adapters/${names.slug}.js`],
+            [`${dir}/adapters/starter-item.js`, `${dir}/adapters/${names.slug}-item.js`],
+            [`${dir}/serializers/starter.js`, `${dir}/serializers/${names.slug}.js`],
+            [`${dir}/serializers/starter-item.js`, `${dir}/serializers/${names.slug}-item.js`],
+            [`${dir}/models/starter-item.js`, `${dir}/models/${names.slug}-item.js`],
+        ] as [string, string][]),
+        ...['adapters', 'serializers', 'models'].map((kind) => [`tests/unit/${kind}/starter-item-test.js`, `tests/unit/${kind}/${names.slug}-item-test.js`] as [string, string]),
     ];
     for (const [from, to] of renames) {
         const source = path.join(root, from);
