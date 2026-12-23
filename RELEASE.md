@@ -14,7 +14,7 @@
 ## Upgrading
 
 - `npm install --global @fleetbase/cli@latest`. Existing extensions are not changed.
-- For an extension that has to run on Fleetbase 0.9, pass `--console` and `--api`, and start from a version of the starter made before the window UI (`--ref <commit>`).
+- For an extension that has to run on Fleetbase 0.9, scaffold it with `@fleetbase/cli@2.1.0` and a copy of the starter from before the window UI (`--template <directory>`).
 
 ---
 ## Need help?
