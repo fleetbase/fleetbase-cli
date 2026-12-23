@@ -204,8 +204,8 @@ releases they can run:
 
 ```json
 "compat": {
-    "console": ">=0.9.0 <1.0.0",
-    "api": "^2.0",
+    "console": ">=0.10.0 <1.0.0",
+    "api": "^2.1",
     "extensions": { "@fleetbase/fleetops-engine": ">=0.6" }
 }
 ```

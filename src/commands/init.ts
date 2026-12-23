@@ -22,7 +22,7 @@ export const STARTER_TEMPLATE = 'https://github.com/fleetbase/starter-extension.
  * break extensions, so the range runs up to 1.0. compat.extensions (not set here) names other extensions this one
  * needs, with the versions it works with.
  */
-export const DEFAULT_COMPAT = { console: '>=0.10.0 <1.0.0', api: '^2.0' };
+export const DEFAULT_COMPAT = { console: '>=0.10.0 <1.0.0', api: '^2.1' };
 export const INITIAL_VERSION = '0.1.0';
 
 const SKIP = new Set(['.git', 'node_modules', 'server_vendor', 'vendor', 'dist', 'tmp', '.php-cs-fixer.cache']);
